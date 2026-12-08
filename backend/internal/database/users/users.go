@@ -240,6 +240,8 @@ type FrontendUser struct {
 	AllowCustomShareURL     bool                             `json:"allowCustomShareURL"`
 	MaxConcurrentTranscodes int                              `json:"maxConcurrentTranscodes"`
 	Username                string                           `json:"username"`
+	TeamSpaces              bool                             `json:"teamSpaces,omitempty"`
+	SpaceManager            bool                             `json:"spaceManager,omitempty"`
 	FrontendScopes          []FrontendScope                  `json:"scopes"`
 	LockPassword            bool                             `json:"lockPassword"`
 	RequirePasswordChange   bool                             `json:"requirePasswordChange"`

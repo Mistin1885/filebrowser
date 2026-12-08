@@ -13,6 +13,7 @@
 </template>
 
 <script>
+import { selectedWorkspaceName } from "@/utils/workspaces.js";
 import { createAsyncComponent } from "@/utils/asyncComponent.js";
 import { resourcesApi, shareApi, mediaApi } from "@/api/index.js";
 import Errors from "@/views/Errors.vue";
@@ -571,7 +572,7 @@ export default {
               mutations.setCurrentSource(cached.res.source);
             }
             cachedPending = state.pendingHighlight;
-            document.title = `${globalVars.name} - ${this.$t("general.files")} - ${cached.res.name}`;
+            document.title = `${globalVars.name} - ${this.$t("general.files")} - ${state.user.teamSpaces && cached.res.path === "/" ? selectedWorkspaceName() : cached.res.name}`;
             mutations.replaceRequest(cached.res);
             showingCached = true;
             this.lastPath = state.route.path;
@@ -587,7 +588,7 @@ export default {
           if (state.sources.count > 1) {
             mutations.setCurrentSource(res.source);
           }
-          document.title = `${globalVars.name} - ${this.$t("general.files")} - ${res.name}`;
+          document.title = `${globalVars.name} - ${this.$t("general.files")} - ${state.user.teamSpaces && res.path === "/" ? selectedWorkspaceName() : res.name}`;
           if (cached && res.type === "directory" && sameListing(state.req?.items, res.items)) {
             if (Array.isArray(res.parentDirItems)) {
               res.parentDirItems = markRaw(res.parentDirItems);

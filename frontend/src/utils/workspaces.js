@@ -1,0 +1,25 @@
+import { reactive } from 'vue';
+import { state } from '@/store/index.ts';
+import { fetchJSON } from '@/api/utils.ts';
+import { getApiPath } from '@/utils/url.js';
+
+export const workspaceNavigation = reactive({spaces: []});
+export const workspaceApi = {
+  list: async () => { const data=await fetchJSON(getApiPath('workspaces')); workspaceNavigation.spaces=data.spaces || []; return data; },
+  management: () => fetchJSON(getApiPath('workspaces/manage')),
+  save: (group) => fetchJSON(getApiPath('workspaces/manage'), {method: 'PUT', body: JSON.stringify(group)}),
+};
+export function selectedWorkspace() {
+  return new URLSearchParams(window.location.search).get('workspace') || 'personal';
+}
+// Shared by the settings sidebar and the actual page renderer. Backend endpoints
+// independently enforce roles; a guessed URL must not unlock administrator pages.
+export function workspaceSettingVisible(setting) {
+  if (setting.id === 'workspaces') return !!(state.user?.teamSpaces && (state.user.permissions.admin || state.user.spaceManager));
+  if (!state.user?.teamSpaces) return null;
+  if (setting.id === 'users' || setting.id === 'main') return !!state.user.permissions.admin;
+  if (['groups', 'access'].includes(setting.id)) return false;
+  return null;
+}
+
+export function selectedWorkspaceName() { return workspaceNavigation.spaces.find(s => s.id === selectedWorkspace())?.name || (selectedWorkspace() === "personal" ? "My Files" : "Team Space"); }

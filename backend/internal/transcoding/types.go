@@ -64,6 +64,7 @@ const (
 
 // SessionInfo is the public view of an active transcode session.
 type SessionInfo struct {
+	WorkspaceID       string       `json:"workspaceId,omitempty"`
 	ID                string       `json:"id"`
 	Username          string       `json:"username,omitempty"`
 	Source            string       `json:"source"`

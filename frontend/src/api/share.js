@@ -61,7 +61,7 @@ export async function remove(hash) {
  */
 export async function create(bodyObj = {}) {
   try {
-    const apiPath = getApiPath("share");
+    const apiPath = getApiPath("share", bodyObj.workspaceId ? {workspace: bodyObj.workspaceId} : {});
     return await fetchJSON(apiPath, {
     method: "POST",
     body: JSON.stringify(bodyObj),

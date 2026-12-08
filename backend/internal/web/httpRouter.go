@@ -19,6 +19,12 @@ const (
 // configureHTTPRouter registers all API, public, and static routes.
 func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	registerShadowRegressionSink()
+	api.HandleFunc("GET /workspaces/shared", withUser(workspaceSharedHandler))
+	api.HandleFunc("GET /workspaces/trash", withUser(workspaceTrashHandler))
+	api.HandleFunc("POST /workspaces/trash", withUser(workspaceTrashHandler))
+	api.HandleFunc("GET /workspaces", withUser(workspaceListHandler))
+	api.HandleFunc("GET /workspaces/manage", withUser(workspaceManagementHandler))
+	api.HandleFunc("PUT /workspaces/manage", withUser(workspaceManagementHandler))
 
 	// health routes
 	api.HandleFunc("GET /health", healthHandler)

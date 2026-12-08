@@ -6,7 +6,8 @@
         <p class="loading-text">{{ t("prompts.operationInProgress") }}</p>
       </div>
       <div v-show="!deleting">
-        <p class="card-message" v-if="itemsToDelete.length === 1">
+        <p class="card-message" v-if="state.user?.teamSpaces">{{ t("workspaces.trashConfirm") }}</p>
+        <p class="card-message" v-else-if="itemsToDelete.length === 1">
           {{ t("prompts.deleteMessageSingle") }}
         </p>
         <p class="card-message" v-else>

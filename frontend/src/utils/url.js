@@ -101,6 +101,9 @@ export function getApiPath(path, params = {}, skipEncode = false, isPublic = fal
   if (path.startsWith("/")) {
     path = path.slice(1);
   }
+  if (!isPublic && (state.user?.teamSpaces || new URLSearchParams(window.location.search).has("workspace"))) {
+    params = { workspace: new URLSearchParams(window.location.search).get("workspace") || "personal", ...params };
+  }
   const prefix = isPublic ? "public/api/" : "api/";
   path = `${globalVars.baseURL}${prefix}${path}`;
 
@@ -255,6 +258,7 @@ export function buildItemUrl(source, path, includeBaseURL = false) {
   } else {
     urlPath = `files/${encodeURIComponent(source)}/${encodedItemPath}`;
   }
+  if (!getters.isShare() && state.user?.teamSpaces) urlPath += `?workspace=${encodeURIComponent(new URLSearchParams(window.location.search).get("workspace") || "personal")}`;
   if (includeBaseURL) {
     return `${globalVars.baseURL}${urlPath}`;
   }
@@ -305,6 +309,7 @@ export function goToItem(source, path, previousHistoryItem, newTab = false, isSh
   } else {
     fullPath = `/files/${encodeURIComponent(source)}${newPath}`;
   }
+  if (!isShare && state.user?.teamSpaces && newTab) fullPath += `?workspace=${encodeURIComponent(new URLSearchParams(window.location.search).get("workspace") || "personal")}`;
   if (newTab) {
     // Use absolute URL for new tab to ensure proper navigation
     const absoluteUrl = `${window.location.origin}${globalVars.baseURL}${fullPath.startsWith('/') ? fullPath.slice(1) : fullPath}`;

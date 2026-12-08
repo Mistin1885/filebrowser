@@ -88,6 +88,7 @@
 </template>
 
 <script>
+import { workspaceSettingVisible } from "@/utils/workspaces.js";
 import { state, getters, mutations } from "@/store/index.ts";
 import { getObjectProperty } from '@/utils/object.js';
 import { settings } from "@/utils/constants.ts";
@@ -154,12 +155,15 @@ export default {
     },
     canExpand(setting) {
       if (setting.id === "profile") return this.showAdvancedProfile;
+      if (setting.id === "users" && state.user?.teamSpaces) return false;
       return this.visibleSections(setting).length > 0;
     },
     closeSettings() {
       router.go(-1);
     },
     shouldShow(setting) {
+      const workspaceVisibility = workspaceSettingVisible(setting);
+      if (workspaceVisibility !== null) return workspaceVisibility;
       const perm = setting?.permissions || {};
       // Check if all keys in setting.perm exist in state.user.perm and have truthy values
       const permitted = Object.keys(perm).every((key) => getObjectProperty(state.user.permissions, key));

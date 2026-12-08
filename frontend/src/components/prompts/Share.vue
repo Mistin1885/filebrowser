@@ -45,7 +45,12 @@
           {{ $t('buttons.goToSource') }}
         </a>
       </div>
-      <p> {{ $t('share.notice') }} </p>
+      <p v-if="teamSpaces">{{ $t('workspaces.internalShare') }}</p>
+      <p v-else> {{ $t('share.notice') }} </p>
+      <div v-if="teamSpaces && personalWorkspace && !listing" class="settings-items">
+        <label>{{ $t('workspaces.recipientUsers') }}<input class="input" v-model="allowedUsernames" :placeholder="$t('share.allowedUsernamesPlaceholder')" /></label>
+        <label>{{ $t('workspaces.recipientGroups') }}<ExpandDropdown :model-value="allowedGroupIds" :options="recipientGroups" allow-multiple :aria-label="$t('workspaces.recipientGroups')" @update:model-value="allowedGroupIds=$event" /></label>
+      </div>
       <p v-if="sourceReadOnly" class="read-only-notice">{{ $t('share.readOnlySourceNotice') }}</p>
 
       <div class="settings-items">
@@ -201,6 +206,7 @@
   </div>
 </template>
 <script>
+import { workspaceApi, selectedWorkspace } from "@/utils/workspaces.js";
 import { notify } from "@/notify/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import { shareApi } from "@/api/index.js";
@@ -258,6 +264,8 @@ export default {
   },
   data() {
     return {
+      allowedGroupIds: [],
+      recipientGroups: [],
       time: "",
       unit: "hours",
       /** @type {Share[]} */
@@ -327,6 +335,8 @@ export default {
     }
   },
   computed: {
+    teamSpaces: () => !!state.user.teamSpaces,
+    personalWorkspace: () => selectedWorkspace() === "personal",
     quotaLimitBytes() {
       if (!this.quotaEnabled) return 0;
       return bytesFromCustomAmount(this.quotaCustomAmount, this.quotaCustomUnit);
@@ -571,6 +581,7 @@ export default {
           this.disableFileViewer = this.link.disableFileViewer || false;
           this.showHidden = this.link.showHidden || false;
           this.hideFileExt = this.link.hideFileExt || "";
+          this.allowedGroupIds = this.link.allowedGroupIds || [];
           this.enableAllowedUsernames = Array.isArray(this.link.allowedUsernames) && this.link.allowedUsernames.length > 0;
           this.allowedUsernames = this.enableAllowedUsernames ? this.link.allowedUsernames.join(", ") : "";
           this.keepAfterExpiration = this.link.keepAfterExpiration || false;
@@ -625,6 +636,7 @@ export default {
     }
   },
   mounted() {
+    if (this.teamSpaces) workspaceApi.list().then(data => { this.recipientGroups = data.spaces.filter(s => s.id !== "personal").map(s => ({value:s.id.slice(5), label:s.name})); }).catch(e => notify.showError(e.message));
     // Listen for sidebar links updates from the SidebarLinks prompt
     eventBus.on('shareSidebarLinksUpdated', this.handleSidebarLinksUpdate);
     eventBus.on('pathSelected', this.onBannerFaviconPathSelected);
@@ -698,6 +710,7 @@ export default {
         }
         const isPermanent = !this.time || this.time === "0";
         const payload = {
+          workspaceId: this.editingLink?.workspaceId || this.link?.workspaceId || selectedWorkspace(),
           path: this.displayPath,
           source: this.displaySource,
           expires: isPermanent ? "" : this.time.toString(),
@@ -717,7 +730,8 @@ export default {
           disableThumbnails: this.disableThumbnails,
           showHidden: this.showHidden,
           hideFileExt: this.hideFileExt,
-          allowedUsernames: this.enableAllowedUsernames ? this.allowedUsernames.split(',').map(u => u.trim()) : [],
+          allowedUsernames: (this.teamSpaces || this.enableAllowedUsernames) ? this.allowedUsernames.split(',').map(u => u.trim()).filter(Boolean) : [],
+          allowedGroupIds: this.allowedGroupIds,
           keepAfterExpiration: this.keepAfterExpiration,
           hash: '',
           themeColor: this.themeColor,
@@ -848,6 +862,7 @@ export default {
       this.disableFileViewer = link.disableFileViewer || false;
       this.showHidden = link.showHidden || false;
       this.hideFileExt = link.hideFileExt || "";
+      this.allowedGroupIds = link.allowedGroupIds || [];
       this.enableAllowedUsernames = Array.isArray(link.allowedUsernames) && link.allowedUsernames.length > 0;
       this.allowedUsernames = this.enableAllowedUsernames ? link.allowedUsernames.join(", ") : "";
       this.keepAfterExpiration = link.keepAfterExpiration || false;

@@ -273,6 +273,8 @@ export interface UserScope {
 }
 
 export interface UserObject {
+  teamSpaces?: boolean;
+  spaceManager?: boolean;
   preview: {
     video: boolean;
     audio: boolean;

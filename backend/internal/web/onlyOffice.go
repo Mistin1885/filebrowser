@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"io"
 	"net/http"
 	"net/url"
@@ -373,6 +374,9 @@ func shareTokenForOnlyOffice(d *Context) string {
 func buildOnlyOfficeViewURL(r *http.Request, source, path, hash, viewToken, authToken, shareToken string) string {
 	baseURL := onlyOfficeFileBrowserBaseURL(r)
 	params := url.Values{}
+	if state.WorkspacesEnabled() {
+		params.Set("workspace", workspaceID(r))
+	}
 	params.Set("file", path)
 	params.Set("viewToken", viewToken)
 	if hash != "" {
@@ -392,6 +396,9 @@ func buildOnlyOfficeCallbackURL(r *http.Request, source, path, hash, authToken, 
 	baseURL := onlyOfficeFileBrowserBaseURL(r)
 
 	params := url.Values{}
+	if state.WorkspacesEnabled() {
+		params.Set("workspace", workspaceID(r))
+	}
 	if hash != "" {
 		// Share callback URL - use public API and don't expose source, use path relative to share
 		params.Set("hash", hash)

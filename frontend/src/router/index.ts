@@ -13,6 +13,7 @@ import {
   showUploadNavigationConfirm,
 } from "@/utils/uploadNavigationGuard.ts";
 import Errors from "@/views/Errors.vue";
+import WorkspaceCollection from "@/views/WorkspaceCollection.vue";
 import Files from "@/views/Files.vue";
 import Layout from "@/views/Layout.vue";
 import Login from "@/views/Login.vue";
@@ -42,6 +43,7 @@ const titles = (): Record<string, string> => ({
 });
 
 const routes: RouteRecordRaw[] = [
+  {path:"/spaces", component:Layout, meta:{requiresAuth:true}, children:[{path:":kind(shared|trash)",name:"WorkspaceCollection",component:WorkspaceCollection}]},
   {
     path: "/login",
     name: "Login",
@@ -188,6 +190,15 @@ router.beforeResolve(async (to, from) => {
       if (uploadNav === "prompt") {
         showUploadNavigationConfirm(to, router);
       }
+      return false;
+    }
+  }
+
+  if (state.user?.teamSpaces && to.meta.requiresAuth) {
+    const selected = new URLSearchParams(window.location.search).get("workspace") || "personal";
+    if (!to.query.workspace) return { ...to, query: { ...to.query, workspace: selected } };
+    if (to.query.workspace !== selected) {
+      window.location.assign(router.resolve(to).href);
       return false;
     }
   }

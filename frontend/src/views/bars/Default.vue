@@ -57,6 +57,9 @@ export default {
   },
   computed: {
     getTopTitle() {
+      if (this.$route.name === "WorkspaceCollection") {
+        return this.$t(this.$route.params.kind === "trash" ? "workspaces.trash" : "workspaces.sharedWithMe");
+      }
       if (getters.isSettings()) {
         return this.$t("general.settings");
       }

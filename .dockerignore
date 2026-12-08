@@ -16,3 +16,4 @@ backend/internal/web/dist/*
 
 frontend/node_modules/**
 frontend/pkg/**
+.build-cache/

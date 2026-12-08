@@ -136,6 +136,9 @@ func shareDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	if err != nil {
 		return http.StatusBadRequest, fmt.Errorf("share not found")
 	}
+	if state.WorkspacesEnabled() && thisShare.WorkspaceID != workspaceID(r) {
+		return http.StatusForbidden, fmt.Errorf("share belongs to another workspace")
+	}
 	if !thisShare.UserCanEdit(d.User) {
 		return http.StatusForbidden, fmt.Errorf("you are not allowed to delete this share")
 	}
@@ -345,6 +348,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 			preservedVersion := link.Version
 
 			share.ApplyPostBodyUpdate(link, &req, expire)
+			if err := bindWorkspaceShare(link, d.User, workspaceID(r)); err != nil {
+				return err
+			}
 			// Only apply the alias when the client sent customHash; otherwise newAlias may be a stale
 			// snapshot that would overwrite a concurrent alias change.
 			if aliasBody.CustomHash != nil {
@@ -471,6 +477,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		UserID:       d.User.ID,
 		PasswordHash: stringHash,
 		Version:      1,
+	}
+	if err = bindWorkspaceShare(s, d.User, workspaceID(r)); err != nil {
+		return http.StatusBadRequest, err
 	}
 	s.DownloadURL = ""
 	s.ShareURL = ""
@@ -689,6 +698,9 @@ func shareInfoHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	shareInfo, err := state.GetShare(hash)
 	if err != nil {
 		return http.StatusNotFound, fmt.Errorf("share hash not found")
+	}
+	if err := authenticateWorkspaceShare(w, r, d, &shareInfo); err != nil {
+		return http.StatusForbidden, err
 	}
 	frontendShareInfo := shareInfo.FrontendShareInfo
 	frontendShareInfo.ShareURL = ShareURLFromRequest(r, share.PresentedHash(&shareInfo), false, shareInfo.HasPassword())

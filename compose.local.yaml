@@ -1,0 +1,62 @@
+services:
+  filebrowser:
+    image: filebrowser-local:team-ui-ce456a095102
+    build:
+      context: .
+      dockerfile: _docker/Dockerfile
+      args:
+        VERSION: team-spaces-ui-v2
+        REVISION: 1672af6-worktree-ce456a095102
+    restart: unless-stopped
+    init: true
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:18082:80"
+    volumes:
+      - /data/filebrowser:/persist
+    environment:
+      TZ: Asia/Taipei
+      FILEBROWSER_CONFIG: /persist/config.yaml
+      FILEBROWSER_DATABASE_PATH: /persist/state/database.sqlite
+      FILEBROWSER_TEAM_SPACES: "true"
+      FILEBROWSER_WORKSPACE_SOURCE: /persist/files
+      FILEBROWSER_TRASH_PATH: /persist/trash
+      TMPDIR: /persist/tmp
+    # Initialize only this application's directories, then run as UID/GID 1000.
+    # Existing files/configuration are preserved across redeployments.
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mkdir -p /persist/files /persist/state /persist/cache /persist/tmp /persist/trash
+        if [ ! -e /persist/config.yaml ]; then
+          cat > /persist/config.yaml <<'CONFIG'
+        http:
+          port: 80
+          baseURL: /
+        server:
+          cacheDir: /persist/cache
+          sources:
+            - path: /persist/files
+              name: Files
+        auth:
+          methods:
+            password:
+              enabled: true
+              minLength: 12
+              signup: false
+            passkey:
+              enabled: false
+        CONFIG
+          chown 1000:1000 /persist/config.yaml
+          chmod 600 /persist/config.yaml
+        fi
+        chown 1000:1000 /persist/files /persist/state /persist/cache /persist/tmp /persist/trash
+        chmod 700 /persist/state /persist/cache /persist/tmp /persist/trash
+        exec su -s /bin/sh filebrowser -c 'cd /home/filebrowser && exec ./filebrowser'
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3

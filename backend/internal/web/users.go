@@ -57,6 +57,9 @@ func userGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, er
 		if err != nil {
 			return http.StatusInternalServerError, err
 		}
+		if state.WorkspacesEnabled() {
+			u = *d.User
+		}
 		u = PrepForFrontend(u)
 		return RenderJSON(w, r, u.FrontendUser)
 	}

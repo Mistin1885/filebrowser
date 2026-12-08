@@ -83,6 +83,7 @@ func transcodeStartHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	logger.Infof("[transcode] POST sessions user=%s source=%q path=%q profile=%q replace=%q client=%q startSec=%.2f",
 		d.User.Username, req.Source, req.Path, profile, req.ReplaceSessionID, req.ClientID, req.StartSec)
 	info, startErr := mgr.Start(r.Context(), transcoding.StartInput{
+		WorkspaceID:      workspaceID(r),
 		Username:         d.User.Username,
 		UserLimit:        userLimit,
 		Source:           req.Source,
@@ -102,6 +103,7 @@ func transcodeStartHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		d.User.Username, info.ID, info.State, info.Reused, info.DeliveryBaseURL)
 
 	snap := mgr.Snapshot(d.User.Username, false, userLimit)
+	filterWorkspaceTranscodes(&snap, d.User)
 	resp := struct {
 		transcoding.SessionInfo
 		Snapshot transcoding.SnapshotResponse `json:"snapshot"`
@@ -130,6 +132,7 @@ func transcodeSessionsHandler(w http.ResponseWriter, r *http.Request, d *Context
 	}
 	adminAll := d.User.Permissions.Admin && strings.EqualFold(r.URL.Query().Get("all"), "true")
 	snap := mgr.Snapshot(d.User.Username, adminAll, effectiveUserLimit(d.User.MaxConcurrentTranscodes))
+	filterWorkspaceTranscodes(&snap, d.User)
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(snap); err != nil {
 		return http.StatusInternalServerError, err
@@ -188,6 +191,7 @@ func transcodeEventsHandler(w http.ResponseWriter, r *http.Request, d *Context) 
 
 	userLimit := effectiveUserLimit(d.User.MaxConcurrentTranscodes)
 	snap := mgr.Snapshot(d.User.Username, false, userLimit)
+	filterWorkspaceTranscodes(&snap, d.User)
 	initPayload, _ := json.Marshal(transcoding.EventPayload{
 		ID:      "0",
 		Type:    "snapshot",
@@ -211,6 +215,14 @@ func transcodeEventsHandler(w http.ResponseWriter, r *http.Request, d *Context) 
 			}
 			if evt.Session != nil && evt.Session.Username != d.User.Username && !d.User.Permissions.Admin {
 				continue
+			}
+			if state.WorkspacesEnabled() {
+				if evt.Session != nil {
+					if _, _, err := workspaceScope(d.User, evt.Session.WorkspaceID); err != nil {
+						continue
+					}
+				}
+				filterWorkspaceTranscodes(&evt.Summary, d.User)
 			}
 			payload, _ := json.Marshal(evt)
 			fmt.Fprintf(w, "id: %s\nevent: transcode\ndata: %s\n\n", evt.ID, payload)

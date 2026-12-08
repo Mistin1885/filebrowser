@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 // IsSingleFileShare determines if this share is for a single file (not a directory).
@@ -168,17 +168,32 @@ func (l *Share) UserCanEdit(user *users.User) bool {
 }
 
 func (l *Share) SourceURL(user *users.User) string {
+	// A recipient's My Files route belongs to the recipient, not the owner.
+	if l.WorkspaceID == "personal" && user.ID != l.UserID {
+		return ""
+	}
 	sourceName := l.GetSourceName()
 	// get user scope path from share
 	userScope, err := user.GetScopeForSourceName(sourceName)
 	if err != nil {
 		return ""
 	}
-	if !strings.HasPrefix(l.Path, userScope) {
+	if l.WorkspaceID != "" {
+		if l.WorkspaceID == "personal" {
+			userScope = fmt.Sprintf("/personal/%d", l.UserID)
+		} else {
+			userScope = "/teams/" + strings.TrimPrefix(l.WorkspaceID, "team-")
+		}
+	}
+	if l.Path != userScope && !strings.HasPrefix(l.Path, strings.TrimSuffix(userScope, "/")+"/") {
 		return ""
 	}
 	scopedPath := strings.TrimPrefix(l.Path, userScope)
-	return "/" + filepath.Join("files", sourceName, scopedPath)
+	result := "/" + filepath.Join("files", sourceName, scopedPath)
+	if l.WorkspaceID != "" {
+		result += "?workspace=" + url.QueryEscape(l.WorkspaceID)
+	}
+	return result
 }
 
 func (l *Share) BannerURL() string {

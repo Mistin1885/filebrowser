@@ -204,3 +204,15 @@ describe('buildWebDavUrl', () => {
     expect(buildWebDavUrl('data', '/')).toBe('/files/dav/data/');
   });
 });
+
+
+describe('workspace bootstrapping', () => {
+  it('keeps the selected workspace on the first self request before user state loads', () => {
+    const previous = window.location.href;
+    window.history.replaceState({}, '', '?workspace=team-42');
+    try {
+      expect(getApiPath('users', {username:'self'})).toEqual('/files/api/users?workspace=team-42&username=self');
+      expect(getPublicApiPath('share/info', {hash:'test'})).toEqual('/files/public/api/share/info?hash=test');
+    } finally { window.history.replaceState({}, '', previous); }
+  });
+});

@@ -163,17 +163,17 @@ func resourceGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	getMetadata := r.URL.Query().Get("metadata") == "true"
 	skipExtendedAttrs := r.URL.Query().Get("skipExtendedAttrs") == "true"
 	fileInfo, err := files.FileInfoFaster(utils.FileOptions{
-		FollowSymlinks:           true,
-		Path:                     path,
-		Source:                   source,
-		Expand:                   true,
-		Content:                  getContent,
-		Metadata:   getMetadata,
-		ShowHidden: d.User.ShowHidden,
-		HideFileExt:              d.User.HideFileExt,
-		SkipExtendedAttrs:        skipExtendedAttrs,
-		ShowSharedAttr:           true,
-		ShowPinnedItems:          true,
+		FollowSymlinks:    true,
+		Path:              path,
+		Source:            source,
+		Expand:            true,
+		Content:           getContent,
+		Metadata:          getMetadata,
+		ShowHidden:        d.User.ShowHidden,
+		HideFileExt:       d.User.HideFileExt,
+		SkipExtendedAttrs: skipExtendedAttrs,
+		ShowSharedAttr:    true,
+		ShowPinnedItems:   true,
 	}, d.User)
 	if err != nil {
 		return ErrToStatus(err), err
@@ -304,7 +304,7 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	}
 
 	adjustments := prepareDeleteQuotaAdjustments(d, source, fullIndexPath, fileInfo)
-	err = files.DeleteFiles(source, userScope, fullIndexPath, fileInfo.Type == "directory")
+	err = deleteWorkspaceResource(source, userScope, fullIndexPath, fileInfo.Type == "directory")
 	if err != nil {
 		return ErrToStatus(err), err
 	}
@@ -337,7 +337,7 @@ func publicDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	boundIndexPath := utils.JoinScopedIndexPath(userScope, shareRelPath)
 	sourceName := d.Share.GetSourceName()
 	adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
-	err = files.DeleteFiles(d.Share.SourcePath, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
+	err = deleteWorkspaceResource(d.Share.SourcePath, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
 	if err != nil {
 		logger.Errorf("public delete handler: error deleting resource with error %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("an error occured while deleting the resource")
@@ -510,7 +510,7 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, indexPath)
 
 			adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
-			err = files.DeleteFiles(sourceName, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
+			err = deleteWorkspaceResource(sourceName, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
 			if err != nil {
 				logger.Errorf("resource bulk delete handler: error deleting file/directory: %v", err)
 				response.Failed = append(response.Failed, BulkDeleteItem{
@@ -591,7 +591,7 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			}
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, sanitizedPath)
 			adjustments := prepareDeleteQuotaAdjustments(d, item.Source, fullIndexPath, fileInfo)
-			err = files.DeleteFiles(item.Source, userScope, fullIndexPath, fileInfo.Type == "directory")
+			err = deleteWorkspaceResource(item.Source, userScope, fullIndexPath, fileInfo.Type == "directory")
 			if err != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
@@ -1004,6 +1004,10 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 			}
 			return http.StatusBadRequest, err
 		}
+		if gateErr := recheckWorkspaceUpload(w, r, d); gateErr != nil {
+			_ = os.Remove(tempFilePath)
+			return http.StatusForbidden, gateErr
+		}
 		assembled := offset + chunkSize
 
 		// Finalize only when the assembled size matches the declared total exactly.
@@ -1160,6 +1164,10 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		return http.StatusBadRequest, err
 	}
 
+	if gateErr := recheckWorkspaceUpload(w, r, d); gateErr != nil {
+		_ = os.Remove(tempFilePath)
+		return http.StatusForbidden, gateErr
+	}
 	err = files.MoveResource(false, source, source, tempFilePath, realPath)
 	if err != nil {
 		_ = os.Remove(tempFilePath)

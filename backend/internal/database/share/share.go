@@ -43,6 +43,7 @@ type FrontendShareInfo struct {
 
 // ShareLimits are bandwidth, access, and banner settings stored in share_settings JSON.
 type ShareLimits struct {
+	AllowedGroupIDs      []string `json:"allowedGroupIds,omitempty"`
 	MaxBandwidth         int      `json:"maxBandwidth,omitempty"`
 	AllowedUsernames     []string `json:"allowedUsernames,omitempty"`
 	PerUserDownloadLimit bool     `json:"perUserDownloadLimit,omitempty"`
@@ -61,6 +62,10 @@ type ShareExpiryInput struct {
 
 // ShareSettings is persisted in the share_settings JSON column.
 type ShareSettings struct {
+	WorkspaceIdentity string   `json:"workspaceIdentity,omitempty"`
+	RecipientNames    []string `json:"recipientNames,omitempty"`
+	WorkspaceID       string   `json:"workspaceId,omitempty"`
+	RecipientIDs      []uint64 `json:"recipientIds,omitempty"`
 	FrontendShareInfo
 	ShareLimits
 	PinnedItems PinnedItems `json:"pinnedItems,omitempty"`
@@ -98,6 +103,7 @@ type ShareEditable struct {
 
 // ShareFrontend is the share shape returned by list/get/create/update API responses.
 type ShareFrontend struct {
+	WorkspaceID string `json:"workspaceId,omitempty"`
 	ShareEditable
 	ShareColumns
 	// CustomHash is the owner-chosen alias (empty when the share uses its random hash). Hash already

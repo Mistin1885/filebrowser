@@ -643,7 +643,15 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 		adjustments = state.PrepareAccountedDelete(ffs.user, ffs.source, sourceInfo.Path, indexPath, "", isDir, deleteBytes)
 	}
 
-	if err := ffs.fs.RemoveAll(ctx, requestPath); err != nil {
+	if state.WorkspacesEnabled() {
+		scope, err := ffs.user.GetScopeForSourceName(ffs.source)
+		if err != nil {
+			return err
+		}
+		if err = deleteWorkspaceResource(ffs.source, scope, indexPath, isDir); err != nil {
+			return err
+		}
+	} else if err := ffs.fs.RemoveAll(ctx, requestPath); err != nil {
 		return err
 	}
 	if err := state.ApplyAccountedDelete(adjustments); err != nil {

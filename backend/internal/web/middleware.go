@@ -64,6 +64,9 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			data.Share = share.Share{}
 			return http.StatusNotFound, fmt.Errorf("share hash not found")
 		}
+		if err := authenticateWorkspaceShare(w, r, data, &link); err != nil {
+			return http.StatusForbidden, err
+		}
 		// Defensive check: data.User should be set by withOrWithoutUserHelper
 		if data.User == nil {
 			return http.StatusInternalServerError, fmt.Errorf("internal error: user context not set")
@@ -76,7 +79,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		if link.PerUserDownloadLimit && data.User.Username == "anonymous" && shareRequestAllowsDownload(r) {
 			return http.StatusForbidden, fmt.Errorf("anonymous downloads are not allowed with per-user limits")
 		}
-		if len(link.AllowedUsernames) > 0 {
+		if !state.WorkspacesEnabled() && len(link.AllowedUsernames) > 0 {
 			if !slices.Contains(link.AllowedUsernames, data.User.Username) {
 				return http.StatusForbidden, fmt.Errorf("share is not available to this user")
 			}
@@ -111,6 +114,13 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		if err != nil {
 			return http.StatusNotFound, fmt.Errorf("user for share no longer exists")
 		}
+		if state.WorkspacesEnabled() {
+			scoped, scopeErr := scopedWorkspaceUser(data.ShareUser, link.WorkspaceID)
+			if scopeErr != nil {
+				return http.StatusForbidden, scopeErr
+			}
+			data.ShareUser = scoped
+		}
 		// get user scope path from share
 		userScope, err := data.ShareUser.GetScopeForSourceName(source.Name)
 		if err != nil {
@@ -137,17 +147,17 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			return fn(w, r, data)
 		}
 		file, err := FileInfoFasterFunc(utils.FileOptions{
-			Path:                     pathWithoutUserScope,
-			Source:                   source.Name,
-			Expand:                   true,
-			Content:                  getContent,
-			Metadata:                 getMetadata,
-			AlbumArt:   strings.Contains(r.URL.Path, "/preview"),
-			ShowHidden: link.ShowHidden,
-			HideFileExt:              link.HideFileExt,
-			FollowSymlinks:           true,
-			ShowPinnedItems:          true,
-			ShareHash:                hash,
+			Path:            pathWithoutUserScope,
+			Source:          source.Name,
+			Expand:          true,
+			Content:         getContent,
+			Metadata:        getMetadata,
+			AlbumArt:        strings.Contains(r.URL.Path, "/preview"),
+			ShowHidden:      link.ShowHidden,
+			HideFileExt:     link.HideFileExt,
+			FollowSymlinks:  true,
+			ShowPinnedItems: true,
+			ShareHash:       hash,
 		}, data.ShareUser)
 		if err != nil {
 			logger.Errorf("error fetching file info for share. hash=%v path=%v error=%v", hash, path, err)
@@ -465,6 +475,7 @@ func LoginHelper(disableOtp bool, fn handleFunc) handleFunc {
 
 // Middleware to retrieve and authenticate user
 func withUserHelper(fn handleFunc) handleFunc {
+	fn = withWorkspaceScope(fn)
 	return func(w http.ResponseWriter, r *http.Request, data *requestContext) (int, error) {
 		if settings.Config.Auth.Methods.NoAuth {
 			userValue, err := state.ResolveNoAuthUser()

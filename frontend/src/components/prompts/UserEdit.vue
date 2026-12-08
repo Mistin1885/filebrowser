@@ -88,7 +88,8 @@
         <PasswordRequirementsHint :password="passwordRef" :confirm-password="user.password" />
       </div>
 
-      <div style="padding-bottom: 1em" v-if="stateUser.permissions.admin">
+      <p v-if="stateUser.teamSpaces">{{ $t('workspaces.assignmentHelp') }}</p>
+      <div style="padding-bottom: 1em" v-if="stateUser.permissions.admin && !stateUser.teamSpaces">
         <label for="scopes">{{ $t("settings.scopes") }}</label>
         <p class="small">{{ $t("settings.sourcePermissionsHelp") }}</p>
         <ExpandDropdown
@@ -187,13 +188,14 @@
           @activate="openSidebarLinksPrompt"
         />
         <UserGroupsField
+          v-if="!stateUser.teamSpaces"
           class="item"
           v-model="groups"
           :disabled="!groupsReady"
           :username="user.username"
           :description="$t('access.userGroupsDescription')"
         />
-        <p v-if="ssoGroupSyncApplies" class="group-note">{{ $t("access.groupsOidcNote") }}</p>
+        <p v-if="ssoGroupSyncApplies && !stateUser.teamSpaces" class="group-note">{{ $t("access.groupsOidcNote") }}</p>
       </div>
 
       <UserDefaultsAccountSection

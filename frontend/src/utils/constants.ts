@@ -60,6 +60,7 @@ const settings: SettingsEntry[] = [
       { id: 'groups', label: () => i18n.global.t('general.groups'), component: 'GroupsSettings', permissions: { admin: true }, icon: 'groups' },
     ],
   },
+  { id: 'workspaces', label: () => i18n.global.t('workspaces.permissions'), component: 'WorkspaceManagement', icon: 'folder_shared' },
   {
     id: 'media',
     label: () => i18n.global.t('general.media'),

@@ -33,7 +33,7 @@
     <!-- Source switcher only in navigation mode and when multiple sources exist (hidden in shares).
          Kept outside the scrollable content area so it does not scroll horizontally with the folder tree. -->
     <div
-      v-if="mode === 'navigation' && !isShare && sourceNames.length > 1"
+      v-if="mode === 'navigation' && !isShare && !user.teamSpaces && sourceNames.length > 1"
       class="source-card-container"
     >
       <ExpandDropdown
@@ -46,6 +46,7 @@
     </div>
     <!-- Scrollable Content Area -->
     <div class="sidebar-links-content">
+      <Workspaces v-if="user.teamSpaces && !isShare" />
       <!-- Links Mode -->
       <template v-if="mode === 'links'">
         <!-- Share Info section - shown when viewing a share -->
@@ -156,6 +157,7 @@
 </template>
 
 <script>
+import Workspaces from "@/components/sidebar/Workspaces.vue";
 import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
 import { state, getters, mutations } from "@/store/index.ts";
 import {
@@ -183,6 +185,7 @@ import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
 export default {
   name: "SidebarLinks",
   components: {
+    Workspaces,
     HelpTooltipIcon,
     ProgressBar,
     ShareInfo,
@@ -248,6 +251,7 @@ export default {
       return state.shareInfo?.path || "/";
     },
     sidebarLinksToDisplay() {
+      if (this.user.teamSpaces && !getters.isShare()) return (this.hasCustomLinks ? this.user.sidebarLinks : this.getDefaultLinks()).filter(link => !this.isSourceCategory(link.category));
       // If viewing a share, use share's links
       if (getters.isShare() && state.shareInfo?.sidebarLinks?.length > 0) {
         return state.shareInfo.sidebarLinks;

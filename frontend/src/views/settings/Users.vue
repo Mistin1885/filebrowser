@@ -37,6 +37,7 @@
       <ActivityViewerButton class="item" :href="activityViewerHref" />
     </div>
     <settings-table
+      v-if="isAdmin"
       :columns="userTableColumns"
       :items="users"
       item-key="username"
@@ -106,6 +107,7 @@ export default {
     eventBus.off('usersChanged', this.reloadUsers);
   },
   computed: {
+    teamSpaces: () => !!state.user.teamSpaces,
     settings() {
       return state.settings;
     },
@@ -128,10 +130,7 @@ export default {
           key: "admin",
           label: this.$t("general.admin"),
         },
-        {
-          key: "scopes",
-          label: this.$t("general.scopes"),
-        },
+        ...(this.teamSpaces ? [] : [{key:"scopes",label:this.$t("general.scopes")}]),
         {
           key: "actions",
           label: "",
@@ -149,6 +148,7 @@ export default {
       return this.$t("general.newUser");
     },
     async reloadUsers() {
+      if (!this.isAdmin) { this.loading = false; return; }
       this.loading = true;
       try {
         this.users = await usersApi.getAllUsers();

@@ -249,6 +249,7 @@ func (m *Manager) Close(ctx context.Context) error {
 }
 
 type StartInput struct {
+	WorkspaceID      string
 	Username         string
 	UserLimit        int
 	Source           string
@@ -268,7 +269,7 @@ func (m *Manager) Start(ctx context.Context, in StartInput) (SessionInfo, error)
 	if m.closed.Load() {
 		return SessionInfo{}, ErrDisabled
 	}
-	reuseKey := fmt.Sprintf("%s:%s:%s:%s", in.Username, in.Source, in.Path, in.Profile)
+	reuseKey := fmt.Sprintf("%s:%s:%s:%s:%s", in.Username, in.WorkspaceID, in.Source, in.Path, in.Profile)
 	clientID := normalizeClientID(in.ClientID)
 
 	for {
@@ -615,6 +616,7 @@ func (m *Manager) newSessionLocked(ps pendingStart, jobDir, generation string, s
 	now := time.Now()
 	return &playbackSession{
 		info: SessionInfo{
+			WorkspaceID:       ps.in.WorkspaceID,
 			ID:                ps.sessionID,
 			Username:          ps.in.Username,
 			Source:            ps.in.Source,

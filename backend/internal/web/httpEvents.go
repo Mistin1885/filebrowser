@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/events"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
@@ -76,11 +77,19 @@ func SSEHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error)
 			return http.StatusOK, nil
 
 		case <-heartbeatTicker.C:
+			if state.WorkspacesEnabled() {
+				if _, _, err := workspaceScope(d.User, workspaceID(r)); err != nil {
+					return http.StatusOK, nil
+				}
+			}
 			if err := msgr.SendEvent("heartbeat", "\"hb\""); err != nil {
 				return http.StatusInternalServerError, fmt.Errorf("error sending heartbeat: %v, user: %s", err, username)
 			}
 
 		case msg := <-events.BroadcastChan:
+			if state.WorkspacesEnabled() {
+				continue
+			}
 			if err := msgr.SendEvent(msg.EventType, msg.Message); err != nil {
 				return http.StatusInternalServerError, fmt.Errorf("error sending broadcast: %v, user: %s", err, username)
 			}
@@ -88,6 +97,9 @@ func SSEHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error)
 		case msg, ok := <-sendChan:
 			if !ok {
 				return http.StatusOK, nil
+			}
+			if state.WorkspacesEnabled() {
+				continue
 			}
 			if err := msgr.SendEvent(msg.EventType, msg.Message); err != nil {
 				return http.StatusInternalServerError, fmt.Errorf("error sending targeted message: %v, user: %s", err, username)

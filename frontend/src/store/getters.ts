@@ -438,6 +438,7 @@ export const getters = {
     if (state.navigation.isTransitioning) return 'loading';
     const pathname = getters.routePath();
     if (!state.user || state.user?.username === "") return 'login';
+    if (pathname.startsWith(`/spaces`)) return 'workspaceCollection';
     if (pathname.startsWith(`/settings`)) return 'settings';
     if (pathname.startsWith(`/tools`)) return 'tools';
 

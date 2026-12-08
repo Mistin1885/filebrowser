@@ -19,6 +19,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/gomedia"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/mediacache"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/workspaces"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
@@ -796,15 +797,22 @@ func DeleteFiles(source, boundIndexPath, indexPath string, isDir bool) error {
 		return err
 	}
 
+	remove := os.RemoveAll
+	if os.Getenv("FILEBROWSER_TEAM_SPACES") == "true" {
+		if index.Path != os.Getenv("FILEBROWSER_WORKSPACE_SOURCE") {
+			return workspaces.ErrForbidden
+		}
+		remove = func(p string) error { return workspaces.TrashFile(index.Path, p) }
+	}
 	if index.Config.ResolvedRules.IndexingDisabled {
 		// Indexing disabled, just delete the file
-		return os.RemoveAll(realPath)
+		return remove(realPath)
 	}
 
 	indexPath = index.MakeIndexPath(indexPath, isDir).String()
 
 	// Perform the physical deletion
-	err = os.RemoveAll(realPath)
+	err = remove(realPath)
 	if err != nil {
 		return err
 	}

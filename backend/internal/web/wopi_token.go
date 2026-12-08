@@ -22,12 +22,13 @@ const wopiTokenAudience = "wopi"
 // The token is the only credential the editor presents, so everything the
 // WOPI endpoints need to re-check permissions travels in it.
 type wopiClaims struct {
-	FileID string `json:"fid"`
-	Source string `json:"src"`
-	Path   string `json:"path"` // relative to the user's scope in Source
-	UserID uint64 `json:"uid"`
-	Write  bool   `json:"w"`
-	Origin string `json:"org"` // browser origin allowed to postMessage with the editor
+	WorkspaceID string `json:"workspace,omitempty"`
+	FileID      string `json:"fid"`
+	Source      string `json:"src"`
+	Path        string `json:"path"` // relative to the user's scope in Source
+	UserID      uint64 `json:"uid"`
+	Write       bool   `json:"w"`
+	Origin      string `json:"org"` // browser origin allowed to postMessage with the editor
 	jwt.RegisteredClaims
 }
 

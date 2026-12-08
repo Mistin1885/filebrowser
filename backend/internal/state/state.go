@@ -11,6 +11,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/sqldb"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/workspaces"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
@@ -55,6 +56,13 @@ func initialize(dbPath string) (bool, error) {
 		return false, fmt.Errorf("failed to initialize SQL database: %w", err)
 	}
 	sqlDb = store
+	workspaceStore = nil
+	if WorkspacesEnabled() {
+		workspaceStore, err = workspaces.New(store.DB())
+		if err != nil {
+			return existingDb, err
+		}
+	}
 
 	if err = InitUserDefaultsSettings(); err != nil {
 		return existingDb, fmt.Errorf("failed to initialize user defaults settings: %w", err)

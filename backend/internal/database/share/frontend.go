@@ -27,6 +27,7 @@ func PrepForFrontend(viewer *users.User, r *http.Request, publicHost, publicSche
 func copyShareFrontendFromShare(link *Share) ShareFrontend {
 	snap := *link
 	out := ShareFrontend{
+		WorkspaceID: snap.WorkspaceID,
 		ShareEditable: ShareEditable{
 			FrontendShareInfo: snap.FrontendShareInfo,
 			ShareLimits:       snap.ShareLimits,

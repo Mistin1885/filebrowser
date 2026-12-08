@@ -20,11 +20,13 @@
 </template>
 
 <script>
+import { workspaceSettingVisible } from "@/utils/workspaces.js";
 import { state, getters, mutations } from "@/store/index.ts";
 import { settings } from "@/utils/constants.ts";
 import GlobalSettings from "@/views/settings/Global.vue";
 import ProfileSettings from "@/views/settings/Profile.vue";
 import SharesSettings from "@/views/settings/Shares.vue";
+import WorkspaceManagement from "@/components/settings/WorkspaceManagement.vue";
 import UserManagement from "@/views/settings/Users.vue";
 import AccessSettings from "@/views/settings/Access.vue";
 import GroupsSettings from "@/views/settings/Groups.vue";
@@ -42,6 +44,7 @@ export default {
   name: "settings",
   components: {
     UserManagement,
+    WorkspaceManagement,
     GlobalSettings,
     ProfileSettings,
     SharesSettings,
@@ -122,6 +125,8 @@ export default {
      * @param {any} setting
      */
     shouldShow(setting) {
+      const workspaceVisibility = workspaceSettingVisible(setting);
+      if (workspaceVisibility !== null) return workspaceVisibility;
       const perm = setting?.permissions || {};
       const userPermissions = /** @type {Record<string, boolean>} */ (state.user.permissions || {});
       const permitted = Object.keys(perm).every((key) => getObjectProperty(userPermissions, key));

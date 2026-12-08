@@ -190,6 +190,13 @@ type viewTokenResponse struct {
 // @Router /api/resources/view-token [post]
 // @Router /public/api/resources/view-token [post]
 func viewTokenHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	if state.WorkspacesEnabled() && d.Share.Hash == "" {
+		u, err := scopedWorkspaceUser(d.User, workspaceID(r))
+		if err != nil {
+			return http.StatusForbidden, err
+		}
+		d.User = u
+	}
 	if err := requireWebSessionForViewToken(d); err != nil {
 		return http.StatusForbidden, err
 	}

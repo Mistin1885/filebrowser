@@ -115,12 +115,13 @@ func wopiSessionHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	fileID := wopiFileID(source, fi.RealPath)
 	now := time.Now()
 	token, expires, err := mintWopiToken(wopiClaims{
-		FileID: fileID,
-		Source: source,
-		Path:   path,
-		UserID: d.User.ID,
-		Write:  canWrite,
-		Origin: wopiBrowserOrigin(r),
+		WorkspaceID: workspaceID(r),
+		FileID:      fileID,
+		Source:      source,
+		Path:        path,
+		UserID:      d.User.ID,
+		Write:       canWrite,
+		Origin:      wopiBrowserOrigin(r),
 	}, now)
 	if err != nil {
 		logger.Errorf("wopi: could not sign access token: %v", err)
@@ -195,6 +196,16 @@ func serveWopi(w http.ResponseWriter, r *http.Request, fn wopiHandlerFunc) int {
 	if err != nil {
 		logger.Debugf("wopi: token user %d not found: %v", claims.UserID, err)
 		return http.StatusUnauthorized
+	}
+	if state.WorkspacesEnabled() {
+		if claims.WorkspaceID == "" {
+			return http.StatusUnauthorized
+		}
+		scoped, err := scopedWorkspaceUser(&user, claims.WorkspaceID)
+		if err != nil {
+			return http.StatusUnauthorized
+		}
+		user = *scoped
 	}
 	SetUserInResponseWriter(w, &user)
 	ctx := &Context{User: &user, Ctx: r.Context()}
