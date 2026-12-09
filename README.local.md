@@ -1,8 +1,8 @@
 # Local trial deployment
 
 The team-spaces trial builds the local checkout with `_docker/Dockerfile`.
-The base revision is `1672af6a6ffc0ee59601e46e74e019f13e78365e`, plus the current
-uncommitted team-spaces changes. See [Team Spaces v1](docs/team-spaces-v1.md)
+The current storage-usage trial is based on `a731f3164f679a1f150180f8ae1f257de97f5f59`,
+plus the uncommitted storage-usage changes. See [Team Spaces v1](docs/team-spaces-v1.md)
 for the role model, data layout and current limitations.
 
 Deploy Monitor’s **Compose editor** uses the same runtime settings with an image-only definition (no build block, `pull_policy: never`):
@@ -21,6 +21,8 @@ Deploy Monitor’s **Compose editor** uses the same runtime settings with an ima
 | `/data/filebrowser/files` | Files visible in the web interface |
 | `/data/filebrowser/config.yaml` | Application configuration |
 | `/data/filebrowser/state` | User, sharing and other application database state |
+| `/data/filebrowser/trash` | Recoverable deleted workspace files |
+| `/data/filebrowser/backups` | Local database backups |
 | `/data/filebrowser/cache` | Index/preview/download cache |
 | `/data/filebrowser/tmp` | Temporary application files |
 
@@ -98,3 +100,17 @@ The maintained Compose builds the local checkout. Deploy Monitor’s image-only 
 - Production browser confirmed the independent group settings page and retained Test/Test2 memberships. No production membership edits were made for testing.
 - See [UI verification](docs/team-spaces-ui-review.md) for actual browser screenshots and responsive checks.
 - No commit or push performed.
+
+### Storage usage
+
+Administrators can open **Settings → Storage usage** to inspect My Files and Team Space usage, drill into folders, and view trash separately. Background scans refresh hourly; **Recalculate** updates the cached snapshot on demand. Existing accounts, memberships and files are preserved. See [storage usage details](docs/storage-usage.md) for accounting semantics, scan limits and verification.
+
+Verified on 2026-12-09 at 11:40 (Asia/Taipei): retained runtime `filebrowser/filebrowser-20261209-116eac3bdcea:r5`, build `filebrowser-local:usage-ecf1e8d811c1`, application `storage-usage-v1`. Container and HTTP health checks passed.
+
+Capacity display updated on 2026-12-09 at 13:33 (Asia/Taipei): `filebrowser-local:usage-2ac9b23f8a4f`, retained runtime `filebrowser/filebrowser-20261209-8afd207b3884:r6` (healthy). Available capacity is displayed as a percentage bar; introductory/help sentences above the list were removed.
+
+List capacity meters updated on 2026-12-09 at 13:50 (Asia/Taipei): `filebrowser-local:usage-7892913ec1c9`, retained runtime `filebrowser/filebrowser-20261209-2017e509253a:r7` (healthy). Files, Trash and Total retain readable sizes and now include percentage bars. Desktop/mobile layout and folder navigation were verified in the browser.
+
+Two-line list layout verified on 2026-12-09 at 13:55 (Asia/Taipei): `filebrowser-local:usage-288f80580f37`, retained runtime `filebrowser/filebrowser-20261209-32c4344c6bd9:r8` (healthy). Size and parenthesized percentage share the first line; the second line is the progress bar. Desktop/mobile screenshots were refreshed.
+
+Column alignment and equal capacity/percentage typography verified on 2026-12-09 at 14:00 (Asia/Taipei): `filebrowser-local:usage-344f6b905267`, retained runtime `filebrowser/filebrowser-20261209-5434ef67c9db:r9` (healthy). Desktop and mobile checks passed.

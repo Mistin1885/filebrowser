@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -19,6 +20,15 @@ const (
 // configureHTTPRouter registers all API, public, and static routes.
 func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	registerShadowRegressionSink()
+	if state.WorkspacesEnabled() {
+		if store, err := state.Workspaces(); err == nil {
+			if source, _, err := workspaceSource(); err == nil {
+				store.StartUsage(source)
+			}
+		}
+	}
+	api.HandleFunc("GET /workspaces/usage", withUser(workspaceUsageHandler))
+	api.HandleFunc("POST /workspaces/usage", withUser(workspaceUsageHandler))
 	api.HandleFunc("GET /workspaces/shared", withUser(workspaceSharedHandler))
 	api.HandleFunc("GET /workspaces/trash", withUser(workspaceTrashHandler))
 	api.HandleFunc("POST /workspaces/trash", withUser(workspaceTrashHandler))

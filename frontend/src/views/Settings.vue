@@ -26,6 +26,7 @@ import { settings } from "@/utils/constants.ts";
 import GlobalSettings from "@/views/settings/Global.vue";
 import ProfileSettings from "@/views/settings/Profile.vue";
 import SharesSettings from "@/views/settings/Shares.vue";
+import UsageManagement from '@/components/settings/UsageManagement.vue';
 import WorkspaceManagement from "@/components/settings/WorkspaceManagement.vue";
 import UserManagement from "@/views/settings/Users.vue";
 import AccessSettings from "@/views/settings/Access.vue";
@@ -45,6 +46,7 @@ export default {
   components: {
     UserManagement,
     WorkspaceManagement,
+    UsageManagement,
     GlobalSettings,
     ProfileSettings,
     SharesSettings,

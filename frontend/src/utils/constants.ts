@@ -61,6 +61,7 @@ const settings: SettingsEntry[] = [
     ],
   },
   { id: 'workspaces', label: () => i18n.global.t('workspaces.permissions'), component: 'WorkspaceManagement', icon: 'folder_shared' },
+  { id: 'usage', label: () => i18n.global.t('usage.title'), component: 'UsageManagement', permissions: { admin: true }, icon: 'storage' },
   {
     id: 'media',
     label: () => i18n.global.t('general.media'),

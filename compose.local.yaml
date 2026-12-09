@@ -1,12 +1,12 @@
 services:
   filebrowser:
-    image: filebrowser-local:team-ui-ce456a095102
+    image: filebrowser-local:usage-344f6b905267
     build:
       context: .
       dockerfile: _docker/Dockerfile
       args:
-        VERSION: team-spaces-ui-v2
-        REVISION: 1672af6-worktree-ce456a095102
+        VERSION: storage-usage-v1
+        REVISION: a731f316-worktree-344f6b905267
     restart: unless-stopped
     init: true
     mem_limit: 1g

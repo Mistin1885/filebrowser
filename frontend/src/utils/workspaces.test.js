@@ -10,3 +10,12 @@ describe('workspace settings navigation',()=>{
  it('keeps administrator access and legacy mode behavior',()=>{state.user.permissions.admin=true;expect(workspaceSettingVisible({id:'users'})).toBe(true);state.user.teamSpaces=false;expect(workspaceSettingVisible({id:'workspaces'})).toBe(false);expect(workspaceSettingVisible({id:'groups'})).toBe(null);state.user.teamSpaces=true;});
  it('defaults missing workspace links to the private space',()=>{window.history.replaceState({},'','/files/Files/');expect(selectedWorkspace()).toBe('personal');window.history.replaceState({},'','/files/Files/?workspace=team-3');expect(selectedWorkspace()).toBe('team-3');});
 });
+describe('storage usage visibility',()=>{
+ it('only exposes usage to admins in team-space mode',()=>{
+  state.user.teamSpaces=true;state.user.permissions.admin=false;state.user.spaceManager=true;
+  expect(workspaceSettingVisible({id:'usage'})).toBe(false);
+  state.user.permissions.admin=true;expect(workspaceSettingVisible({id:'usage'})).toBe(true);
+  state.user.teamSpaces=false;expect(workspaceSettingVisible({id:'usage'})).toBe(false);
+  state.user.teamSpaces=true;
+ });
+});

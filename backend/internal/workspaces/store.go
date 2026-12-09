@@ -33,8 +33,10 @@ type Group struct {
 	Role     string   `json:"role,omitempty"`
 }
 type Store struct {
-	db *sql.DB
-	mu sync.Mutex
+	db        *sql.DB
+	mu        sync.Mutex
+	usageOnce sync.Once
+	usage     *UsageService
 }
 
 func New(db *sql.DB) (*Store, error) {
