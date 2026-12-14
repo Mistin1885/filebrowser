@@ -9,6 +9,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/ports"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
@@ -63,6 +64,9 @@ func (s *Service) AuthenticatePassword(r *http.Request, disableOtp bool, skipReq
 	}
 	if getErr != nil {
 		return nil, fmt.Errorf("unable to get user from store: %v", err)
+	}
+	if !settings.PasswordLoginAllowed(&user) {
+		return nil, errors.ErrUnauthorized
 	}
 	if user.RequirePasswordChange && user.LoginMethod == users.LoginMethodPassword && !skipRequirePasswordChange {
 		return nil, errors.ErrPasswordChangeRequired

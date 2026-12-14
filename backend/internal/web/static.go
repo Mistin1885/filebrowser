@@ -294,6 +294,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"version":                versionString,
 		"commitSHA":              commitSHAString,
 		"signup":                 settings.Config.Auth.Methods.PasswordAuth.Signup,
+		"cloudflareAvailable":    settings.CloudflareMode(),
 		"noAuth":                 settings.Config.Auth.Methods.NoAuth,
 		"enableThumbs":           !settings.Config.Server.DisablePreviews,
 		"externalLinks":          externalLinks,

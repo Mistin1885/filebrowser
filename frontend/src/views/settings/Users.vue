@@ -1,6 +1,6 @@
 <template>
   <FloatingActionButton
-    v-if="isAdmin"
+    v-if="canAddUser"
     icon="add"
     variant="primary"
     position="bottom-right"
@@ -14,7 +14,7 @@
     <h2>{{ $t("general.users") }}</h2>
   </div>
 
-  <div class="card-content full has-fab-bottom-right">
+  <div class="card-content full" :class="{ 'has-fab-bottom-right': canAddUser }">
     <div v-if="isAdmin" class="settings-items user-defaults-entry">
       <SettingsButton
         class="item"
@@ -45,6 +45,9 @@
       :aria-label="$t('general.users')"
       :loading="loading"
     >
+      <template #cell-loginMethod="{ row }">
+        {{ row.loginMethod === "cloudflare" ? "GitHub" : row.loginMethod }}
+      </template>
       <template #cell-admin="{ row }">
         <i v-if="row.permissions.admin" class="material-symbols">done</i>
         <i v-else class="material-symbols">close</i>
@@ -79,6 +82,7 @@ import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue
 import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
 import { activityViewerPresets } from "@/utils/activityViewerLink.js";
 import { eventBus } from "@/store/eventBus.ts";
+import { globalVars } from "@/utils/constants.ts";
 
 export default {
   name: "users",
@@ -113,6 +117,9 @@ export default {
     },
     isAdmin() {
       return state.user.permissions.admin;
+    },
+    canAddUser() {
+      return this.isAdmin && !globalVars.cloudflareAvailable;
     },
     userTableColumns() {
       return [
@@ -170,7 +177,7 @@ export default {
     openPrompt(targetUsername) {
       if (targetUsername) {
         mutations.showPrompt({ name: "user-edit", props: { targetUsername } });
-      } else {
+      } else if (this.canAddUser) {
         mutations.showPrompt({ name: "user-edit" });
       }
     },

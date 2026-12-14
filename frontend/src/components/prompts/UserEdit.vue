@@ -159,7 +159,11 @@
 
       <div v-if="stateUser.permissions.admin">
         <label for="loginMethod">{{ $t("settings.loginMethod") }}</label>
+        <span v-if="globalVars.cloudflareAvailable || user.loginMethod === 'cloudflare'" class="input">
+          {{ user.loginMethod === "cloudflare" ? "GitHub" : user.loginMethod }}
+        </span>
         <ExpandDropdown
+          v-else
           v-model="user.loginMethod"
           input-id="loginMethod"
           :options="loginMethodOptions"
@@ -515,6 +519,10 @@ export default {
     /** Password change (existing user): self-service requires password login; admins editing another user always see it. */
     showPasswordChangeSection() {
       if (this.isNew || !this.globalVars.passwordAvailable) {
+        return false;
+      }
+      if (this.user.loginMethod === "cloudflare" ||
+          (this.globalVars.cloudflareAvailable && this.stateUser.username !== this.user.username)) {
         return false;
       }
       if (this.stateUser.permissions?.admin && this.stateUser.username !== this.user.username) {

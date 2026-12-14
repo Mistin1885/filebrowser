@@ -274,7 +274,7 @@ func extractUserFromExpiredToken(r *http.Request, data *requestContext) *users.U
 		return nil
 	}
 
-	if user.Username == "" {
+	if user.Username == "" || !authModeAllowsRequest(r, user) {
 		return nil
 	}
 
@@ -418,13 +418,13 @@ func LoginHelper(disableOtp bool, fn handleFunc) handleFunc {
 			}
 		}
 		// Check if request has a valid admin token first
-		if tokenStr, err := ExtractToken(r); err == nil && tokenStr != "" {
+		if tokenStr, err := ExtractToken(r); !settings.CloudflareMode() && err == nil && tokenStr != "" {
 			keyFunc := auth.JWTSigningKeyFunc()
 			var tk users.AuthToken
 			if token, err := jwt.ParseWithClaims(tokenStr, &tk, keyFunc); err == nil && token.Valid {
 				if !state.IsTokenRevoked(tokenStr) {
 					userValue, err := resolveBearerTokenUser(tokenStr)
-					if err == nil && userValue.Permissions.Admin {
+					if err == nil && userValue.Permissions.Admin && authModeAllowsRequest(r, userValue) {
 						d.User = userValue
 						return fn(w, r, d)
 					}
@@ -540,6 +540,9 @@ func withUserHelper(fn handleFunc) handleFunc {
 		if err != nil {
 			logger.Errorf("Failed to get user from token: %v", err)
 			return http.StatusUnauthorized, fmt.Errorf("token is invalid or revoked")
+		}
+		if !authModeAllowsRequest(r, userValue) {
+			return http.StatusUnauthorized, errors.ErrUnauthorized
 		}
 		data.User = userValue
 

@@ -699,6 +699,9 @@ func loadConfigWithDefaults(configFile string, generate bool) error {
 			},
 		}
 		loadEnvConfig()
+		if err := loadAuthMode(); err != nil {
+			return err
+		}
 		return ResolveDatabasePaths()
 	}
 
@@ -790,6 +793,9 @@ func loadConfigWithDefaults(configFile string, generate bool) error {
 	attachSourceDefaultPermissionsFromConfig(filteredConfig)
 
 	loadEnvConfig()
+	if err := loadAuthMode(); err != nil {
+		return err
+	}
 	return ResolveDatabasePaths()
 }
 

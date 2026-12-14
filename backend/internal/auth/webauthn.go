@@ -12,11 +12,11 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/ports"
-	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
-	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 type webAuthnSession struct {
@@ -126,6 +126,9 @@ func (s *WebAuthnService) BeginMFALogin(username, password string, rpID string) 
 		return "", nil, errors.ErrUnauthorized
 	}
 
+	if !settings.PasswordLoginAllowed(user) {
+		return "", nil, errors.ErrUnauthorized
+	}
 	if !user.HasPasskeyMFA() {
 		return "", nil, errors.ErrPasskeyNoCredential
 	}
@@ -169,6 +172,9 @@ func (s *WebAuthnService) FinishMFALogin(sessionID string, r *http.Request) (*us
 		return nil, fmt.Errorf("user not found: %w", err)
 	}
 
+	if !settings.PasswordLoginAllowed(user) {
+		return nil, errors.ErrUnauthorized
+	}
 	credential, err := s.wa.FinishLogin(user, *sess.SessionData, r)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errors.ErrPasskeyVerification, err)

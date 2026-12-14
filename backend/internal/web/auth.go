@@ -260,7 +260,9 @@ func logoutHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	http.SetCookie(w, sessionCookie(r, "", time.Unix(0, 0), -1, http.SameSiteStrictMode))
 
 	logoutUrl := fmt.Sprintf("%vlogin", settings.Config.Http.BaseURL) // Default fallback
-	if d.User != nil && d.User.LoginMethod == users.LoginMethodProxy {
+	if settings.CloudflareMode() && d.User != nil && d.User.LoginMethod == users.LoginMethodCloudflare {
+		logoutUrl = "/cdn-cgi/access/logout"
+	} else if d.User != nil && d.User.LoginMethod == users.LoginMethodProxy {
 		proxyRedirectUrl := settings.Config.Auth.Methods.ProxyAuth.LogoutRedirectUrl
 		if proxyRedirectUrl != "" {
 			logoutUrl = proxyRedirectUrl
@@ -318,7 +320,7 @@ func logoutHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Router /api/auth/signup [post]
 func signupHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	if !settings.Config.Auth.Methods.PasswordAuth.Signup {
+	if settings.CloudflareMode() || !settings.Config.Auth.Methods.PasswordAuth.Signup {
 		return http.StatusMethodNotAllowed, fmt.Errorf("signup is disabled")
 	}
 
@@ -566,6 +568,9 @@ func shareUISessionCookie(r *http.Request, token string, expiresTime time.Time) 
 // sessionCookie builds the JWT cookie. HttpOnly prevents srcdoc XSS from reading
 // document.cookie; Secure is set when the request is HTTPS (including via proxy).
 func sessionCookie(r *http.Request, token string, expiresTime time.Time, maxAge int, sameSite http.SameSite) *http.Cookie {
+	// Access terminates HTTPS at the edge. Keep its session cookie Secure
+	// even if the proxied connection to this process uses HTTP.
+	throughAccess := settings.CloudflareMode() && r.Header.Get(cloudflareAssertionHeader) != ""
 	return &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    token,
@@ -573,7 +578,7 @@ func sessionCookie(r *http.Request, token string, expiresTime time.Time, maxAge 
 		Path:     "/",
 		SameSite: sameSite,
 		HttpOnly: true,
-		Secure:   requestScheme(r) == "https",
+		Secure:   requestScheme(r) == "https" || throughAccess,
 		Expires:  expiresTime,
 		MaxAge:   maxAge,
 	}

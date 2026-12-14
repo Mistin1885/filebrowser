@@ -1,0 +1,200 @@
+package web
+
+import (
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	jwt "github.com/golang-jwt/jwt/v4"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
+)
+
+type accessTestTransport func(*http.Request) (*http.Response, error)
+
+func (f accessTestTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
+	workspaceFixture(t)
+	setTestAuthKey(t)
+	config := settings.CloudflareAccessConfig{
+		Issuer: "https://team.cloudflareaccess.com", Audience: "filebrowser",
+	}
+	previous := settings.Config.Auth
+	settings.Config.Auth.CloudflareAccess = config
+	settings.Config.Auth.Methods = settings.LoginMethods{
+		PasswordAuth: settings.PasswordAuthConfig{Enabled: true, AdminUsername: "admin", Signup: true},
+	}
+	settings.Config.Auth.TokenExpirationHours = 2
+	t.Cleanup(func() { settings.Config.Auth = previous })
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sign := func(sub, audience, issuer, id string, expiry time.Time) string {
+		t.Helper()
+		token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+			"iss": issuer, "aud": []string{audience}, "sub": sub, "jti": id,
+			"email": "alice@example.test", "iat": time.Now().Add(-time.Minute).Unix(), "exp": expiry.Unix(),
+		})
+		token.Header["kid"] = "access-key"
+		raw, err := token.SignedString(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	expiry := time.Now().Add(time.Hour)
+	github := sign("subject-a", config.Audience, config.Issuer, "github", expiry)
+	otherProvider := sign("subject-a", config.Audience, config.Issuer, "other-idp", expiry)
+	otherSubject := sign("subject-b", config.Audience, config.Issuer, "other-subject", expiry)
+	jwks := map[string]any{"keys": []map[string]string{{
+		"kty": "RSA", "kid": "access-key", "alg": "RS256", "use": "sig",
+		"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
+		"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
+	}}}
+	transport := accessTestTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Scheme+"://"+r.URL.Host != config.Issuer {
+			return nil, fmt.Errorf("unexpected identity host %s", r.URL.Host)
+		}
+		var payload any
+		switch r.URL.Path {
+		case "/cdn-cgi/access/certs":
+			payload = jwks
+		case "/cdn-cgi/access/get-identity":
+			cookie, err := r.Cookie("CF_Authorization")
+			if err != nil {
+				return nil, err
+			}
+			sub, provider := "subject-a", "github"
+			if cookie.Value == otherProvider {
+				provider = "onetimepin"
+			}
+			if cookie.Value == otherSubject {
+				sub = "subject-b"
+			}
+			payload = map[string]any{"user_uuid": sub, "login": "alice", "idp": map[string]string{"type": provider}}
+		default:
+			return nil, fmt.Errorf("unexpected Access path %s", r.URL.Path)
+		}
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return nil, err
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(string(raw))), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+	})
+	prevClient := cloudflareClient
+	cloudflareClient = newCloudflareAccess(config, &http.Client{Transport: transport})
+	t.Cleanup(func() { cloudflareClient = prevClient })
+
+	for _, account := range []struct {
+		name  string
+		admin bool
+	}{{"admin", true}, {"alice", false}} {
+		user := users.User{FrontendUser: users.FrontendUser{
+			Username: account.name, LoginMethod: users.LoginMethodPassword,
+			Permissions: users.Permissions{Admin: account.admin, Configured: true},
+		}}
+		if err := state.CreateUser(&user, "test-password"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /login", wrapHandler(loginHelper(loginHandler)))
+	mux.HandleFunc("POST /github", wrapHandler(cloudflareLoginHandler))
+	mux.HandleFunc("POST /signup", wrapHandler(signupHandler))
+	mux.HandleFunc("POST /users", withSelfOrAdmin(usersPostHandler))
+	mux.HandleFunc("PATCH /users", withUser(userPatchHandler))
+	mux.HandleFunc("GET /users", withUser(userGetHandler))
+	mux.HandleFunc("PUT /workspaces/manage", withUser(workspaceManagementHandler))
+	mux.HandleFunc("GET /workspaces/manage", withUser(workspaceManagementHandler))
+	request := func(method, path, assertion string, cookie *http.Cookie, body string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.Header.Set("X-FileBrowser-Login", "github")
+		r.Header.Set("X-Password", "test-password")
+		r.Header.Set(cloudflareAssertionHeader, assertion)
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s %s: got %d, want %d: %s", method, path, w.Code, want, w.Body)
+		}
+		return w
+	}
+	admin := findSessionCookie(t, request("POST", "/login?username=admin", "", nil, "", 200))
+	request("POST", "/login?username=alice", "", nil, "", 401)
+	legacy, err := state.GetUserByUsername("alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldCookie := &http.Cookie{Name: sessionCookieName, Value: testSessionToken(t, &legacy, time.Hour)}
+	request("GET", "/users?username=self", "", oldCookie, "", 401)
+	request("POST", "/signup", "", nil, "", 405)
+	request("POST", "/users", "", admin, "", 405)
+	for _, raw := range []string{
+		"", "forged", sign("subject-a", "wrong", config.Issuer, "aud", expiry),
+		sign("subject-a", config.Audience, "https://other.cloudflareaccess.com", "iss", expiry),
+		sign("subject-a", config.Audience, config.Issuer, "expired", time.Now().Add(-time.Second)),
+	} {
+		request("POST", "/github", raw, nil, "", 401)
+	}
+	request("POST", "/github", otherProvider, nil, "", 403)
+	cloudSession := findSessionCookie(t, request("POST", "/github", github, nil, "", 200))
+	if !cloudSession.Secure || !cloudSession.HttpOnly {
+		t.Fatal("Cloudflare login did not issue a Secure, HttpOnly cookie")
+	}
+	userData := request("GET", "/users?username=self", github, cloudSession, "", 200)
+	var account users.User
+	if err := json.Unmarshal(userData.Body.Bytes(), &account); err != nil {
+		t.Fatal(err)
+	}
+	if account.Username == "alice" || account.Permissions.Admin || account.LoginMethod != users.LoginMethodCloudflare {
+		t.Fatalf("unexpected provisioned account: %s, %s, admin=%t", account.Username, account.LoginMethod, account.Permissions.Admin)
+	}
+	stored, err := state.GetUserByUsername(account.Username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{"", otherSubject, otherProvider} {
+		request("GET", "/users?username=self", raw, cloudSession, "", 401)
+	}
+	request("PATCH", "/users?username="+account.Username, "", admin,
+		`{"which":["loginMethod"],"data":{"loginMethod":"password"}}`, 403)
+	request("PATCH", "/users?username="+account.Username, "", admin,
+		`{"which":["permissions"],"data":{"permissions":{"admin":false,"share":true}}}`, 204)
+	request("GET", "/workspaces/manage", github, cloudSession, "", 403)
+	request("PUT", "/workspaces/manage", "", admin,
+		fmt.Sprintf(`{"name":"GitHub Team","members":[{"userId":"%d","role":"manager"}]}`, stored.ID), 200)
+	newSession := findSessionCookie(t, request("POST", "/github", github, nil, "", 200))
+	groupData := request("GET", "/workspaces/manage", github, newSession, "", 200)
+	if !strings.Contains(groupData.Body.String(), "GitHub Team") {
+		t.Fatal("new login did not retain the assigned team role")
+	}
+	newUserData := request("GET", "/users?username=self", github, newSession, "", 200)
+	var updated users.User
+	if err := json.Unmarshal(newUserData.Body.Bytes(), &updated); err != nil {
+		t.Fatal(err)
+	}
+	if updated.Username != account.Username || !updated.Permissions.Share {
+		t.Fatal("subsequent login did not preserve account and edited permissions")
+	}
+	settings.Config.Auth.CloudflareAccess = settings.CloudflareAccessConfig{}
+	request("POST", "/github", github, nil, "", 404)
+	request("GET", "/users?username=self", "", newSession, "", 401)
+	request("POST", "/login?username=alice", "", nil, "", 200)
+}

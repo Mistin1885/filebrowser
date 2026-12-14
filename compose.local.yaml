@@ -21,6 +21,9 @@ services:
       FILEBROWSER_TEAM_SPACES: "true"
       FILEBROWSER_WORKSPACE_SOURCE: /persist/files
       FILEBROWSER_TRASH_PATH: /persist/trash
+      FILEBROWSER_AUTH_MODE: ${FILEBROWSER_AUTH_MODE:-local}
+      CF_TEAM_DOMAIN: ${CF_TEAM_DOMAIN:-}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
       TMPDIR: /persist/tmp
     # Initialize only this application's directories, then run as UID/GID 1000.
     # Existing files/configuration are preserved across redeployments.

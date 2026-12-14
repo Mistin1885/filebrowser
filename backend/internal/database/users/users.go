@@ -34,11 +34,12 @@ const CurrentUserMigrationVersion = NewestUserVersion
 type LoginMethod string
 
 const (
-	LoginMethodPassword LoginMethod = "password"
-	LoginMethodProxy    LoginMethod = "proxy"
-	LoginMethodOidc     LoginMethod = "oidc"
-	LoginMethodLdap     LoginMethod = "ldap"
-	LoginMethodJwt      LoginMethod = "jwt"
+	LoginMethodPassword   LoginMethod = "password"
+	LoginMethodProxy      LoginMethod = "proxy"
+	LoginMethodOidc       LoginMethod = "oidc"
+	LoginMethodLdap       LoginMethod = "ldap"
+	LoginMethodJwt        LoginMethod = "jwt"
+	LoginMethodCloudflare LoginMethod = "cloudflare"
 )
 
 // AnonymousUserName is the username for unauthenticated requests (user_id 0).
@@ -265,7 +266,8 @@ type UserLegacyFields struct {
 // User is the persisted user: profile/settings in user_data, plus BackendScopes for source access.
 type User struct {
 	FrontendUser
-	ID uint64 `json:"id,omitempty"`
+	ID                 uint64 `json:"id,omitempty"`
+	CloudflareIdentity string `json:"-"`
 	// PermissionsFieldMask marks global permission keys a programmatic create caller
 	// explicitly supplied; not persisted. JSON create requests record key presence on
 	// Permissions.PresentGlobalKeys during decode instead.

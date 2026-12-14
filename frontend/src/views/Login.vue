@@ -25,11 +25,24 @@
           <LoadingSpinner size="medium" />
         </div>
         <div v-else class="loginOptions no-padding" key="loginForm">
-          <div v-if="passwordAvailable || ldapAvailable" class="password-entry">
-            <div v-if="error !== ''" class="wrong-login card">
-              <span>{{ $t("login.failedLogin") }}</span>
-              <HelpTooltipIcon :text="error" />
-            </div>
+          <div v-if="error !== ''" class="wrong-login card" role="alert">
+            <span>{{ $t("login.failedLogin") }}</span>
+            <HelpTooltipIcon :text="error" />
+          </div>
+          <div v-if="globalVars.cloudflareAvailable" class="password-entry">
+            <button class="button button--block" type="button" @click="signInWithGitHub">
+              {{ $t("login.githubLogin") }}
+            </button>
+            <button
+              class="button button--block"
+              type="button"
+              :aria-expanded="showAdminLogin"
+              @click="toggleAdminLogin"
+            >
+              {{ $t("login.adminPasswordLogin") }}
+            </button>
+          </div>
+          <div v-if="(passwordAvailable || ldapAvailable) && (!globalVars.cloudflareAvailable || showAdminLogin)" class="password-entry">
             <div class="field-wrap" :class="{ 'tombstone-field': eventTheme === 'halloween', born: eventTheme === 'halloween' }">
               <span v-if="eventTheme === 'halloween'" class="tombstone-label" aria-hidden="true"></span>
               <input autofocus class="input" type="text" id="username" name="username" autocomplete="username"
@@ -294,6 +307,7 @@ export default {
   },
   data: () => ({
     createMode: false,
+    showAdminLogin: false,
     error: "",
     username: "",
     password: "",
@@ -307,7 +321,8 @@ export default {
   watch: {
     // To render a new captcha whenever the login form is re-created (which can happen with wrong credentials)
     async inProgress(isInProgress, wasInProgress) {
-      if (!globalVars.recaptcha || !wasInProgress || isInProgress) return;
+      if (!globalVars.recaptcha || !wasInProgress || isInProgress ||
+          (globalVars.cloudflareAvailable && !this.showAdminLogin)) return;
       this.recaptchaReady = false;
       await this.$nextTick();
       this.renderRecaptcha();
@@ -326,15 +341,18 @@ export default {
         return;
       }
     }
-    if (!globalVars.recaptcha) return;
-    loadRecaptcha(
-      () => this.renderRecaptcha(),
-      (err) => console.error("recaptcha failed to load:", err)
-    );
+    if (!globalVars.cloudflareAvailable) this.prepareRecaptcha();
   },
   methods: {
     collapseEnter,
     collapseLeave,
+    prepareRecaptcha() {
+      if (!globalVars.recaptcha) return;
+      loadRecaptcha(
+        () => this.renderRecaptcha(),
+        (err) => console.error("recaptcha failed to load:", err)
+      );
+    },
     renderRecaptcha() {
       const container = document.querySelector('[id="globalVars.recaptcha"]');
       if (!container) return;
@@ -359,6 +377,26 @@ export default {
     },
     toggleMode() {
       this.createMode = !this.createMode;
+    },
+    async toggleAdminLogin() {
+      this.showAdminLogin = !this.showAdminLogin;
+      if (this.showAdminLogin) {
+        this.recaptchaReady = false;
+        await this.$nextTick();
+        this.prepareRecaptcha();
+      }
+    },
+    async signInWithGitHub() {
+      this.inProgress = true;
+      this.error = "";
+      try {
+        await authApi.loginWithGitHub();
+        const redirect = sanitizePostLoginRedirect(state.route.query.redirect);
+        window.location.replace(postLoginRedirectForServer(redirect, globalVars.baseURL));
+      } catch (error) {
+        this.error = error.message;
+        this.inProgress = false;
+      }
     },
     async submit(event) {
       this.inProgress = true;
@@ -545,7 +583,7 @@ export default {
   right: 0;
 }
 
-.password-entry .wrong-login {
+.loginOptions .wrong-login {
   display: flex;
   align-items: center;
   justify-content: center;

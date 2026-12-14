@@ -9,6 +9,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 // generateOTPHandler handles the generation of a new TOTP secret and QR code.
@@ -103,6 +104,9 @@ func userConfiguredMFA(u *users.User) bool {
 // requireOtpEnrollmentAuthorized allows password-only OTP enrollment only for first-time setup (no MFA).
 // Replacing or adding TOTP when MFA exists requires an authenticated self or admin session.
 func requireOtpEnrollmentAuthorized(target *users.User, d *Context) (int, error) {
+	if !settings.PasswordLoginAllowed(target) {
+		return http.StatusForbidden, fmt.Errorf("password authentication is not available for this account")
+	}
 	if !userConfiguredMFA(target) {
 		return 0, nil
 	}

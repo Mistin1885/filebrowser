@@ -14,7 +14,8 @@ import (
 
 // UserData holds all the non-queryable user fields in JSON
 type UserData struct {
-	Password string `json:"password,omitempty"`
+	Password           string `json:"password,omitempty"`
+	CloudflareIdentity string `json:"cloudflareIdentity,omitempty"`
 	// BackendScopes: persisted source access (Name = backend path). JSON key "scopes" is historical on-disk.
 	BackendScopes            []users.BackendScope                   `json:"backendScopes"`
 	Tokens                   map[string]users.AuthToken             `json:"tokens,omitempty"`
@@ -90,6 +91,7 @@ func finishUserLoad(user *users.User, userDataJSON []byte) error {
 		return fmt.Errorf("failed to unmarshal user data: %w", err)
 	}
 	user.Password = userData.Password
+	user.CloudflareIdentity = userData.CloudflareIdentity
 	user.BackendScopes = userData.BackendScopes
 	user.Tokens = userData.Tokens
 	users.IndexTokensForLookup(user.Tokens)
@@ -162,6 +164,7 @@ func userDataForPersist(user *users.User) UserData {
 		TOTPSecret:               user.TOTPSecret,
 		TOTPNonce:                user.TOTPNonce,
 		LoginMethod:              user.LoginMethod,
+		CloudflareIdentity:       user.CloudflareIdentity,
 		OtpEnabled:               user.OtpEnabled,
 		Version:                  user.Version,
 		ShowFirstLogin:           user.ShowFirstLogin,

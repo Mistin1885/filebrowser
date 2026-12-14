@@ -70,6 +70,48 @@ bound to loopback for this local trial. No Cloudflare route is configured here.
 
 The maintained Compose builds the local checkout. Deploy Monitor’s image-only Compose uses the resulting immutable local image tag; rebuild and update that tag for subsequent releases. Never redeploy the original remote Git context when validating uncommitted changes.
 
+## Cloudflare Access with GitHub
+
+Authentication defaults to `FILEBROWSER_AUTH_MODE=local`. To use GitHub for
+regular users, create a Cloudflare Access self-hosted application for the
+FileBrowser hostname. Enable GitHub as its only identity provider and set an
+Allow policy for your intended users or GitHub organization. Copy its
+Application Audience (AUD) Tag. Forward the `Cf-Access-Jwt-Assertion` request
+header through the reverse proxy. The origin validates the token signature,
+audience, issuer and expiry, and confirms the GitHub provider with Access.
+
+Set these values in the FileBrowser deployment environment:
+
+```dotenv
+FILEBROWSER_AUTH_MODE=cloudflare
+CF_TEAM_DOMAIN=your-team.cloudflareaccess.com
+CF_ACCESS_AUD=your-filebrowser-application-audience
+```
+
+With `compose.local.yaml`, pass them from the shell or a Compose environment
+file before rebuilding and recreating the service. With Deploy Monitor's
+image-only Compose, add them under `services.filebrowser.environment` (or pass
+them through with Compose interpolation from the **Environment** panel)
+and deploy an image built from this checkout.
+
+- Staff open the Access-protected hostname and choose **Sign in with GitHub**.
+  Their first login creates an account with the default user permissions and
+  no team memberships. Assign permissions in **Settings → Users** and team
+  roles in **Settings → Groups and space permissions**.
+- The configured password administrator (`admin` by default) chooses
+  **Administrator password login** with the existing password and MFA. To use
+  password login independently of the public hostname's Access policy, open
+  the loopback origin on the host or use an SSH local port forward. The
+  public hostname applies Cloudflare's policy before FileBrowser sees a request.
+- Cloudflare accounts are bound to the verified Access subject. A matching
+  username or email does not link a pre-existing password account, and its
+  files and memberships stay with that account. In Cloudflare mode,
+  non-admin password accounts and their old sessions cannot sign in, signup
+  is disabled, and the Users page does not offer manual account creation.
+- To revoke a person's ability to sign in, remove their access in Cloudflare
+  and revoke their Access session. FileBrowser's account deletion does not
+  remove their eligibility under the Cloudflare policy.
+
 
 ## Team Spaces deployment verification (2026-12-08 16:29, Asia/Taipei)
 

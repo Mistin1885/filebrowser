@@ -302,6 +302,9 @@
     }
   },
   "login": {
+    "githubLogin": "使用 GitHub 登入",
+    "adminPasswordLogin": "管理員密碼登入",
+    "cloudflareLoginFailed": "請透過 Cloudflare Access 網址，以 GitHub 登入。",
     "createAnAccount": "建立帳號",
     "loginInstead": "已有帳號？直接登入",
     "passwordConfirm": "確認密碼",

@@ -136,6 +136,9 @@ func userDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	if givenUserId == d.User.ID {
 		return http.StatusForbidden, fmt.Errorf("cannot delete your own user")
 	}
+	if settings.CloudflareMode() && uVal.Username == settings.PasswordAdminUsername() {
+		return http.StatusForbidden, fmt.Errorf("cannot delete the password administrator")
+	}
 
 	if !d.User.Permissions.Admin {
 		return http.StatusForbidden, fmt.Errorf("cannot delete users without admin permissions")
@@ -169,6 +172,9 @@ func userDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 // @Failure 500 {object} map[string]string "Internal Server Error"
 // @Router /api/users [post]
 func usersPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	if settings.CloudflareMode() {
+		return http.StatusMethodNotAllowed, fmt.Errorf("accounts are created at first GitHub login")
+	}
 	if !d.User.Permissions.Admin {
 		return http.StatusForbidden, nil
 	}
@@ -185,6 +191,9 @@ func usersPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		return http.StatusBadRequest, err
 	}
 	r.Body.Close()
+	if req.User.LoginMethod == users.LoginMethodCloudflare {
+		return http.StatusBadRequest, fmt.Errorf("Cloudflare accounts require a verified identity")
+	}
 
 	if req.User.Username == "" {
 		return http.StatusBadRequest, errors.ErrEmptyUsername
@@ -410,6 +419,18 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	}
 	if err2 != nil {
 		return http.StatusInternalServerError, err2
+	}
+	if state.FieldListIncludes(req.Which, "loginMethod") &&
+		(settings.CloudflareMode() || uValue.LoginMethod == users.LoginMethodCloudflare || req.User.LoginMethod == users.LoginMethodCloudflare) {
+		return http.StatusForbidden, fmt.Errorf("the login method is managed by the authentication mode")
+	}
+	if settings.CloudflareMode() {
+		if targetUsername != settings.PasswordAdminUsername() && state.FieldListIncludes(req.Which, "password") {
+			return http.StatusForbidden, fmt.Errorf("password login is reserved for the configured administrator")
+		}
+		if targetUsername == settings.PasswordAdminUsername() && state.FieldListIncludes(req.Which, "permissions") && !req.User.Permissions.Admin {
+			return http.StatusForbidden, fmt.Errorf("cannot remove the configured password administrator's admin permission")
+		}
 	}
 	if !d.User.Permissions.Admin && uValue.LockPassword && state.FieldListIncludes(req.Which, "password") {
 		return http.StatusForbidden, fmt.Errorf("password changes are disabled for this user")

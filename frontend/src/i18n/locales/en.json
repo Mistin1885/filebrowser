@@ -302,6 +302,9 @@
     }
   },
   "login": {
+    "githubLogin": "Sign in with GitHub",
+    "adminPasswordLogin": "Administrator password login",
+    "cloudflareLoginFailed": "Open the Cloudflare Access URL and sign in with GitHub.",
     "createAnAccount": "Create an account",
     "loginInstead": "Already have an account",
     "passwordConfirm": "Password Confirmation",

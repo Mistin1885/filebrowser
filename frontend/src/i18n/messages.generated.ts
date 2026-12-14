@@ -289,6 +289,9 @@ export interface MessageParams {
   "help.media.playbackModes": never;
   "help.media.fullscreen": never;
   "help.media.captions": never;
+  "login.githubLogin": never;
+  "login.adminPasswordLogin": never;
+  "login.cloudflareLoginFailed": never;
   "login.createAnAccount": never;
   "login.loginInstead": never;
   "login.passwordConfirm": never;

@@ -81,6 +81,18 @@ export async function login(username, password, recaptcha, otp) {
   }
 }
 
+export async function loginWithGitHub() {
+  const response = await fetch(getApiPath("auth/cloudflare/login"), {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "X-FileBrowser-Login": "github" },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.message || i18n.global.t("login.cloudflareLoginFailed"));
+  }
+}
+
 // POST /api/auth/logout
 export async function logout() {
   try {
