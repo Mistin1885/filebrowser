@@ -11,7 +11,6 @@ import (
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	activitydb "github.com/gtsteffaniak/filebrowser/backend/internal/database/activity"
-	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
@@ -69,6 +68,8 @@ type duplicatesOptions struct {
 	minSize      int64
 	useChecksum  bool
 	username     string
+	userScope    string
+	hideExt      string
 }
 
 // duplicateProcessingStats tracks resource usage during duplicate search
@@ -153,14 +154,8 @@ func duplicatesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	if index == nil {
 		return http.StatusBadRequest, fmt.Errorf("index not found for source %s", opts.source)
 	}
-	userscope, err := d.User.GetScopeForSourceName(index.Name)
-	if err != nil {
-		return http.StatusForbidden, err
-	}
-	userscope = strings.TrimRight(userscope, "/")
-	scopePath := utils.JoinPathAsUnix(userscope, opts.searchScope)
-	fullPath := index.MakeIndexPath(scopePath, true)
-	if !state.AccessPermitted(index.Path, fullPath, d.User.Username) {
+	perms, err := effectiveFilePerms(d, opts.source)
+	if err != nil || !perms.View || !toolPathVisible(index, opts.userScope, opts.userScope, opts.username, "", opts.combinedPath, true) {
 		return http.StatusForbidden, fmt.Errorf("user is not allowed to access this location")
 	}
 
@@ -173,21 +168,10 @@ func duplicatesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 		return http.StatusServiceUnavailable, fmt.Errorf("duplicate search is not available while indexing is in progress - please try again when indexing completes")
 	}
 
-	userscope, err = d.User.GetScopeForSourceName(index.Name)
-	if err != nil {
-		return http.StatusForbidden, err
-	}
-	userscope = strings.TrimRight(userscope, "/")
-	scopePath = utils.JoinPathAsUnix(userscope, opts.searchScope)
-	fullPath = index.MakeIndexPath(scopePath, true)
-	if !state.AccessPermitted(index.Path, fullPath, d.User.Username) {
-		return http.StatusForbidden, fmt.Errorf("user is not allowed to access this location")
-	}
-
 	logDuplicateFinder := func(response duplicateResponse, cached bool) {
 		details := activitydb.Details{
 			Source:     index.Name,
-			Path:       scopePath,
+			Path:       opts.combinedPath,
 			FileCount:  len(response.Groups),
 			DurationMs: time.Since(started).Milliseconds(),
 			Truncated:  response.Incomplete,
@@ -201,10 +185,11 @@ func duplicatesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 
 	// Generate cache key from all input parameters that affect results
 	// Checksums are always enabled, so cache key doesn't need to include that flag
-	cacheKey := fmt.Sprintf("%s:%s:%s:%d", index.Path, opts.combinedPath, opts.username, opts.minSize)
+	cacheKey := fmt.Sprintf("%q:%q:%q:%q:%d", index.Path, opts.combinedPath, opts.username, opts.hideExt, opts.minSize)
 
 	// Check cache first (before acquiring mutex)
 	if cachedResults, ok := duplicateResultsCache.Get(cacheKey); ok {
+		cachedResults = visibleDuplicateResults(index, opts, cachedResults)
 		// Set headers if cached result was incomplete (metadata only, don't change status code)
 		if cachedResults.Incomplete {
 			w.Header().Set("X-Search-Incomplete", "true")
@@ -222,6 +207,7 @@ func duplicatesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 
 	// Check cache again after acquiring lock (another request might have just completed)
 	if cachedResults, ok := duplicateResultsCache.Get(cacheKey); ok {
+		cachedResults = visibleDuplicateResults(index, opts, cachedResults)
 		// Set headers if cached result was incomplete (metadata only, don't change status code)
 		if cachedResults.Incomplete {
 			w.Header().Set("X-Search-Incomplete", "true")
@@ -352,7 +338,7 @@ func findDuplicatesInIndex(ctx context.Context, index *indexing.Index, opts *dup
 			stats.filesScanned += len(files)
 
 			// Filter files by permission early, before any processing
-			files = filterFilesByPermission(files, index, opts.username)
+			files = filterFilesByPermission(files, index, opts)
 			if len(files) < 2 {
 				// Clear entry if filtered out to free memory
 				delete(filesBySize, size)
@@ -534,23 +520,41 @@ func prepDuplicatesOptions(r *http.Request, d *Context) (*duplicatesOptions, err
 		minSize:      minSize,
 		useChecksum:  useChecksum,
 		username:     d.User.Username,
+		userScope:    userscope,
+		hideExt:      d.User.HideFileExt,
 	}, nil
 }
 
 // filterFilesByPermission filters files to only include those the user is permitted to access
 // This is called early in the duplicate search process to avoid processing files the user can't see
-func filterFilesByPermission(files []*iteminfo.FileInfo, index *indexing.Index, username string) []*iteminfo.FileInfo {
-	if false {
-		// No access control configured, return all files
-		return files
-	}
-
+func filterFilesByPermission(files []*iteminfo.FileInfo, index *indexing.Index, opts *duplicatesOptions) []*iteminfo.FileInfo {
 	filtered := make([]*iteminfo.FileInfo, 0, len(files))
 	for _, file := range files {
-		// Check permission using index.Path (source root) and file.Path (index-relative path)
-		if state.AccessPermitted(index.Path, utils.IndexPathFromNormalized(file.Path, true), username) {
+		if toolPathVisible(index, opts.combinedPath, opts.userScope, opts.username, opts.hideExt, file.Path, false) {
 			filtered = append(filtered, file)
 		}
 	}
 	return filtered
+}
+
+// Group ACLs can change during the cache lifetime. Only return groups with at
+// least two currently visible members, and never mutate the cached response.
+func visibleDuplicateResults(index *indexing.Index, opts *duplicatesOptions, response duplicateResponse) duplicateResponse {
+	groups := make([]duplicateGroup, 0, len(response.Groups))
+	for _, group := range response.Groups {
+		visible := make([]*indexing.SearchResult, 0, len(group.Files))
+		for _, file := range group.Files {
+			path := utils.JoinPathAsUnix(opts.combinedPath, file.Path)
+			if toolPathVisible(index, opts.combinedPath, opts.userScope, opts.username, opts.hideExt, path, false) {
+				visible = append(visible, file)
+			}
+		}
+		if len(visible) >= 2 {
+			group.Files = visible
+			group.Count = len(visible)
+			groups = append(groups, group)
+		}
+	}
+	response.Groups = groups
+	return response
 }

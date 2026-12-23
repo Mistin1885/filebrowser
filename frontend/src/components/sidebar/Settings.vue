@@ -173,6 +173,7 @@ export default {
     setView(view) {
       mutations.closeHovers();
       mutations.closeTopPrompt();
+      if (getters.isMobile()) mutations.closeSidebar();
       void router.push({ path: "/settings", hash: `#${view}` }, () => {});
     },
     settingLabel(setting) {

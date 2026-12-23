@@ -1,11 +1,10 @@
 <template>
-  <header v-if="!isOnlyOffice" :class="['flexbar']" :inert="overlayShown">
+  <header v-if="!isOnlyOffice" class="flexbar" :class="{ 'has-search': showSearch }" :inert="overlayShown">
     <action
-      v-if="!disableNavButtons"
+      v-if="showCloseButton"
       class="nav-toggle-button button"
-      icon="close_back"
+      icon="close"
       :label="$t('general.close')"
-      :disabled="isDisabledMultiAction"
       @action="multiAction"
     />
     <div class="search-bar-container"
@@ -18,23 +17,25 @@
         readonly
       />
     </div>
-    <title v-if="!showSearch" class="topTitle">{{ getTopTitle }}</title>
-    <action
-      v-if="showHeaderSwitchView && !disableNavButtons"
-      class="menu-button button"
-      :icon="viewIcon"
-      :label="viewModeActionLabel"
-      @action="switchView"
-      :disabled="viewModeChangeLocked"
-    />
-    <template v-else>
+    <div v-if="!showSearch" class="topTitle">{{ getTopTitle }}</div>
+    <div class="header-actions">
       <action
-        class="overflow-menu-button button"
-        :icon="iconName"
-        :disabled="noItems || isSidebarFloating"
-        @click="toggleOverflow"
+        v-if="showHeaderSwitchView && !disableNavButtons"
+        class="menu-button button"
+        :icon="viewIcon"
+        :label="viewModeActionLabel"
+        @action="switchView"
+        :disabled="viewModeChangeLocked"
       />
-    </template>
+      <action
+        v-else-if="!disableNavButtons && canShowFileActions"
+        class="menu-button button"
+        icon="folder_open"
+        :label="$t('sidebar.fileActions')"
+        @action="toggleOverflow"
+      />
+      <AccountActions />
+    </div>
   </header>
 </template>
 
@@ -42,6 +43,7 @@
 import { router } from "@/router/index.ts";
 import { getters, state, mutations } from "@/store/index.ts";
 import Action from "@/components/Action.vue";
+import AccountActions from "./AccountActions.vue";
 import { globalVars } from "@/utils/constants.ts";
 import { url } from "@/utils/index.ts";
 
@@ -49,6 +51,7 @@ export default {
   name: "UnifiedHeader",
   components: {
     Action,
+    AccountActions,
   },
   data() {
     return {
@@ -94,10 +97,11 @@ export default {
     showHeaderSwitchView() {
       return this.isListingView || this.isAdvancedSearchRoute;
     },
-    iconName() {
-      return getters.currentPromptName() === "OverflowMenu"
-        ? "keyboard_arrow_up"
-        : "more_vert";
+    canShowFileActions() {
+      return getters.isPreviewView() && !this.isSidebarFloating;
+    },
+    showCloseButton() {
+      return !this.disableNavButtons && (getters.isSettings() || getters.isPreviewView() || getters.currentView() === "editor");
     },
     viewIcon() {
       const icons = {
@@ -113,9 +117,6 @@ export default {
     },
     isSidebarFloating() {
       return getters.isSidebarVisible() && !getters.isStickySidebar();
-    },
-    noItems() {
-      return !state.contextMenuHasItems && !getters.isPreviewView();
     },
     showSearch() {
       return getters.isLoggedIn() && getters.currentView() === "listingView" && !getters.isShare();
@@ -134,23 +135,6 @@ export default {
         return this.$t("profileSettings.enforcedByAdmin");
       }
       return this.$t("buttons.switchView");
-    },
-    isDisabledMultiAction() {
-      const regularDisabled = getters.isStickySidebar() && getters.multibuttonState() === "menu";
-      const shareDisabled = state.shareInfo?.disableSidebar && getters.multibuttonState() === "menu";
-      return regularDisabled || shareDisabled;
-    },
-    showSwitchView() {
-      return this.showHeaderSwitchView;
-    },
-    showSidebarToggle() {
-      return getters.currentView() === "listingView";
-    },
-    req() {
-      return state.req;
-    },
-    isSettings() {
-      return getters.isSettings();
     },
   },
   methods: {
@@ -218,44 +202,38 @@ export default {
       this.performNavigation(cv);
     },
     performNavigation(cv) {
-      if (cv === "listingView" || ( getters.isShare() && getters.multibuttonState() !== "close") || cv === "tools") {
-        mutations.toggleSidebar();
-      } else if (cv === "settings" && getters.isMobile()) {
-        mutations.toggleSidebar();
-      } else {
-        mutations.closeHovers();
-        if (cv === "settings") {
-          if (state.previousHistoryItem?.name) {
-            const prev = state.previousHistoryItem;
-            mutations.setPreviousHistoryItem(null);
-            url.goToItem(prev.source, prev.path, prev, false, prev.isShare);
-            return;
-          }
-          if (state.shareInfo?.hash && state.req?.source === state.shareInfo.hash) {
-            url.goToItem(state.shareInfo.hash, state.req.path, {}, false, true);
-            return;
-          }
-          // otherwise navigate to files
-          void router.push({ path: "/files" });
-          return;
-        }
-        if (getters.isPreviewView()) {
+      mutations.closeHovers();
+      if (cv === "settings") {
+        if (state.previousHistoryItem?.name) {
           const prev = state.previousHistoryItem;
-          // Consume the remembered item: leaving it set would send the next
-          // close back to this same file instead of its parent directory.
           mutations.setPreviousHistoryItem(null);
-          if (prev?.name && !this.isCurrentPreviewItem(prev)) {
-            url.goToItem(prev.source, prev.path, prev, false, prev.isShare);
-            return;
-          }
-          // navigate to parent directory of current url
-          const parentPath = url.removeLastDir(state.route.path);
-          void router.push({ path: parentPath });
+          url.goToItem(prev.source, prev.path, prev, false, prev.isShare);
           return;
         }
-
-        router.go(-1);
+        if (state.shareInfo?.hash && state.req?.source === state.shareInfo.hash) {
+          url.goToItem(state.shareInfo.hash, state.req.path, {}, false, true);
+          return;
+        }
+        // otherwise navigate to files
+        void router.push({ path: "/files" });
+        return;
       }
+      if (getters.isPreviewView()) {
+        const prev = state.previousHistoryItem;
+        // Consume the remembered item: leaving it set would send the next
+        // close back to this same file instead of its parent directory.
+        mutations.setPreviousHistoryItem(null);
+        if (prev?.name && !this.isCurrentPreviewItem(prev)) {
+          url.goToItem(prev.source, prev.path, prev, false, prev.isShare);
+          return;
+        }
+        // navigate to parent directory of current url
+        const parentPath = url.removeLastDir(state.route.path);
+        void router.push({ path: parentPath });
+        return;
+      }
+
+      router.go(-1);
     },
     /** True when a remembered history item points at the file being previewed. */
     isCurrentPreviewItem(item) {
@@ -292,14 +270,40 @@ export default {
 </script>
 
 <style scoped>
-header button:hover {
-  box-shadow: unset !important;
-}
-
 header {
   background-color: var(--panel-bg);
   backdrop-filter: var(--panel-blur);
   color: var(--textPrimary);
+  justify-content: flex-start;
+  gap: .5em;
+}
+
+.topTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+header.has-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(32rem, 40%) minmax(0, 1fr);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  margin-inline-start: auto;
+  gap: inherit;
+}
+
+.has-search .header-actions {
+  grid-column: 3;
+  max-width: 100%;
 }
 
 :deep(.action.nav-toggle-button .line),
@@ -318,9 +322,9 @@ header {
   padding: 0.5em 0.75em;
   transition: background-color 0.2s ease;
   gap: 0.5em;
-  min-width: 35em;
-  max-width: 300px;
-  flex: 1;
+  min-width: 0;
+  grid-column: 2;
+  width: 100%;
   height: 3em;
   box-sizing: border-box;
 }
@@ -333,16 +337,32 @@ header {
   background: transparent;
   border: none;
   outline: none;
-  color: rgb(255 255 255 / 90%);
+  color: var(--textPrimary);
+  min-width: 0;
   width: 100%;
   font-size: 0.95em;
   user-select: none;
 }
 
 @media (width <= 768px) {
+  .search-bar-container { padding-inline: .4em; }
+  header { gap: .25em; }
+
+  header.has-search {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 2.5em 2.5em;
+    align-content: center;
+  }
+
+  .has-search .header-actions {
+    grid-area: 1 / 1;
+  }
+
   .search-bar-container {
-    min-width: unset;
-    max-width: 60%;
+    grid-area: 2 / 1;
+    justify-self: center;
+    width: min(100% - 1em, 28rem);
+    height: 2.5em;
   }
 }
 

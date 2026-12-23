@@ -734,6 +734,8 @@ export interface MessageParams {
   "time.days": "prefix" | "suffix";
   "time.months": "prefix" | "suffix";
   "time.timeUnit": never;
+  "sidebar.collapseNavigation": never;
+  "sidebar.expandNavigation": never;
   "sidebar.dividerNamePlaceholder": never;
   "sidebar.updateIsAvailable": never;
   "sidebar.fileActions": never;

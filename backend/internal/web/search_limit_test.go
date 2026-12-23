@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -44,11 +45,18 @@ func TestSearchHandlerConfiguredLimit(t *testing.T) {
 		source.Config.ResolvedRules.IndexingDisabled = true
 		settings.Config.Server.NameToSource[name] = source
 		settings.Config.Server.SourceMap[source.Path] = source
-		user.BackendScopes = append(user.BackendScopes, users.BackendScope{Path: source.Path, Scope: "/"})
+		user.BackendScopes = append(user.BackendScopes, users.BackendScope{Path: source.Path, Scope: "/", Permissions: users.SourceFilePermissions{View: true, Configured: true}})
+		if err := os.MkdirAll(source.Path, 0755); err != nil {
+			t.Fatal(err)
+		}
 		indexing.Initialize(source, true, false)
 		files := make([]iteminfo.ExtendedItemInfo, 600)
 		for i := range files {
-			files[i] = iteminfo.ExtendedItemInfo{ItemInfo: iteminfo.ItemInfo{Name: fmt.Sprintf("document-%03d.txt", i), Type: "text", Size: 1024}}
+			filename := fmt.Sprintf("document-%03d.txt", i)
+			if err := os.WriteFile(filepath.Join(source.Path, filename), []byte("test document"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			files[i] = iteminfo.ExtendedItemInfo{ItemInfo: iteminfo.ItemInfo{Name: filename, Type: "text", Size: 13}}
 		}
 		indexing.GetIndex(name).UpdateMetadata(&iteminfo.FileInfo{Path: "/", Files: files}, nil, true)
 	}

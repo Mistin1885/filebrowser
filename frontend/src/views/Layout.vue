@@ -1,5 +1,11 @@
 <template>
-  <div :class="{ 'sidebar-overlay': floatingSidebar }" @dragover.prevent @drop.prevent>
+  <div class="filebrowser-layout" :class="{
+    'sidebar-overlay': floatingSidebar,
+    'sidebar-docked': dockedSidebar,
+    'sidebar-rail': sidebarRail,
+    'mobile-layout': isMobile,
+    'listing-search': showSearch,
+  }" @dragover.prevent @drop.prevent>
     <transition name="overlay-fade">
       <div v-show="showOverlay" @contextmenu.prevent="resetItems" @click="resetItems" class="overlay" :class="{ 'overlay-menu': menuOnlyOpen }"></div>
     </transition>
@@ -12,10 +18,9 @@
     <defaultBar></defaultBar>
     <sidebar v-if="!invalidShare"></sidebar>
     <Scrollbar id="main" :class="{
-      moveWithSidebar: moveWithSidebar.shouldMove,
       'remove-padding-top': isOnlyOffice,
       scrollable: scrollable,
-    }" :style="[moveWithSidebar.style, spaceForEditorStatusBar]">
+    }" :style="spaceForEditorStatusBar">
       <shelf />
       <router-view />
     </Scrollbar>
@@ -24,7 +29,7 @@
   <Search v-if="showSearch" />
   <Notifications />
   <Toast :toasts="toasts" />
-  <StatusBar :class="{ moveWithSidebar: moveWithSidebar.shouldMove }" />
+  <StatusBar :class="{ moveWithSidebar: dockedSidebar }" />
   <ContextMenu v-bind="contextMenuProps"></ContextMenu>
   <Tooltip />
   <NextPrevious />
@@ -112,13 +117,9 @@ export default {
     isLoggedIn() {
       return getters.isLoggedIn();
     },
-    moveWithSidebar() {
-      const shouldMove = getters.isSidebarVisible() && getters.isStickySidebar();
-      return {
-        shouldMove,
-        style: shouldMove ? { paddingLeft: "var(--sidebar-width)" } : {}
-      };
-    },
+    isMobile: () => getters.isMobile(),
+    dockedSidebar: () => getters.isSidebarVisible() && getters.isStickySidebar(),
+    sidebarRail: () => getters.canToggleSidebar() && (getters.isMobile() || !getters.isSidebarVisible()),
     spaceForEditorStatusBar() {
       if (getters.currentView() === 'editor') {
         const height = getters.isMobile() ? '3em' : '2.5em';
@@ -306,8 +307,32 @@ export default {
   overflow: scroll !important;
 }
 
-.remove-padding-top {
-  padding-top: 0 !important;
+.filebrowser-layout {
+  --nav-control-space: 3.25em;
+  --content-top: var(--header-height);
+  --content-left: var(--safe-area-left);
+}
+
+.filebrowser-layout.sidebar-docked {
+  --content-left: var(--sidebar-width);
+}
+
+.filebrowser-layout.sidebar-rail:not(.mobile-layout) {
+  --content-left: calc(var(--safe-area-left) + var(--nav-control-space));
+}
+
+.filebrowser-layout.sidebar-rail.mobile-layout {
+  --content-top: calc(var(--header-height) + var(--nav-control-space));
+}
+
+@media (width <= 768px) {
+  .filebrowser-layout.listing-search {
+    --header-height: calc(6.25em + var(--safe-area-top));
+  }
+}
+
+#main.remove-padding-top {
+  top: 0;
 }
 
 .sidebar-overlay header.flexbar {
@@ -318,7 +343,7 @@ export default {
 #main {
   overflow: unset;
   scrollbar-width: none;
-  transition: padding-left 0.22s cubic-bezier(0.2, 0, 0, 1);
+  transition: left 0.22s cubic-bezier(0.2, 0, 0, 1);
   color: var(--textPrimary);
 }
 

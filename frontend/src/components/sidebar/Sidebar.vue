@@ -1,7 +1,21 @@
 <template>
+  <button
+    v-if="canToggle && !behindOverlay"
+    type="button"
+    class="sidebar-panel-toggle"
+    :class="{ 'sidebar-panel-toggle--open': active }"
+    :aria-label="toggleLabel"
+    :title="toggleLabel"
+    :aria-expanded="active"
+    aria-controls="sidebar"
+    @click="mutations.toggleSidebarPanel()"
+  >
+    <i class="material-symbols" aria-hidden="true">{{ active ? "chevron_left" : "chevron_right" }}</i>
+  </button>
   <nav
     id="sidebar"
     :class="{ active: active, 'behind-overlay': behindOverlay, 'scrollable': isSettings }"
+    :inert="!active"
     :style="{ width: 'var(--sidebar-width)', translate: active ? 'none' : '-100%' }"
   >
     <div v-if="shouldShow" class="button release-banner">
@@ -22,24 +36,6 @@
     </div>
     <SidebarSettings v-if="isSettings"></SidebarSettings>
     <SidebarGeneral v-if="!isSettings"></SidebarGeneral>
-    <div class="buffer"></div>
-    <div v-if="!isSettings" class="credits">
-      <span v-for="item in externalLinks" :key="item.title">
-        <a
-          v-if="item.url === 'help prompt'"
-          href="#help"
-          @click.prevent="help"
-          :title="$t('general.help')"
-          >{{ $t("general.help") }}</a
-        >
-        <a v-else :href="item.url" target="_blank" :title="item.title">{{
-          item.text
-        }}</a>
-      </span>
-      <span v-if="name !== ''">
-        <h4 style="margin: 0">{{ name }}</h4>
-      </span>
-    </div>
     <!-- Resize Handle -->
     <div v-if="active && !isMobile" class="sidebar-resizer" @mousedown="startResize" @touchstart="startResize" >
       <div class="resizer-handle"></div>
@@ -108,12 +104,15 @@ export default {
      },
    },
   computed: {
-    externalLinks: () => globalVars.externalLinks,
-    name: () => globalVars.name,
     releaseUrl: () => globalVars.updateAvailable,
     isSettings: () => getters.isSettings(),
     isMobile: () => getters.isMobile(),
     active: () => getters.isSidebarVisible(),
+    canToggle: () => getters.canToggleSidebar(),
+    mutations: () => mutations,
+    toggleLabel() {
+      return this.$t(this.active ? "sidebar.collapseNavigation" : "sidebar.expandNavigation");
+    },
     behindOverlay: () => state.isSearchActive || (state.prompts && state.prompts.length > 0),
     sidebarWidth: () => getters.sidebarWidth(),
     isResizing: () => state.sidebar.isResizing,
@@ -133,16 +132,7 @@ export default {
     handleKeydown(event) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
         event.preventDefault();
-        const sidebarVisible = getters.isSidebarVisible();
-        const isSticky = getters.isStickySidebar();
-        if (!sidebarVisible) {
-          void mutations.updateCurrentUser({ stickySidebar: true });
-          mutations.toggleSidebar();
-        } else if (isSticky) {
-          void mutations.updateCurrentUser({ stickySidebar: false });
-        } else {
-          mutations.toggleSidebar();
-        }
+        if (this.canToggle && !this.behindOverlay) mutations.toggleSidebarPanel();
       }
     },
     getBaseFontSize() {
@@ -201,10 +191,6 @@ export default {
       mutations.persistSidebarWidth();
       document.body.classList.remove('sidebar-resizing');
     },
-    // Show the help overlay
-    help() {
-      mutations.showPrompt("help");
-    },
     setSeenUpdate() {
       mutations.setSeenUpdate(globalVars.updateAvailable);
     },
@@ -232,11 +218,13 @@ export default {
   left: 0;
   z-index: 4;
   transform: translateZ(0);
-  height: 100%;
+  height: calc(100% - var(--header-height));
+  gap: .75em;
   /* `translate` slides on the compositor; animating `left`/`width` re-lays out every frame. */
   transition: translate 0.22s cubic-bezier(0.2, 0, 0, 1), z-index 0s linear 0.11s;
   top: var(--header-height);
-  padding-bottom: 4em;
+  padding-top: var(--nav-control-space);
+  padding-bottom: 1em;
   background-color: var(--panel-bg);
   backdrop-filter: var(--panel-blur);
   will-change: translate;
@@ -291,21 +279,30 @@ body.sidebar-resizing :is(#main, #status-bar, #shelf, .progress-line, .nav-butto
   vertical-align: middle;
 }
 
-.credits {
-  font-size: 1em;
+.sidebar-panel-toggle {
+  position: fixed;
+  z-index: 6;
+  inset-block-start: calc(var(--header-height) + .5em);
+  left: calc(var(--safe-area-left) + .65em);
+  display: grid;
+  place-items: center;
+  inline-size: 2.25em;
+  block-size: 2.25em;
+  padding: 0;
+  border: 1px solid var(--divider);
+  border-radius: var(--borderRadius);
   color: var(--textPrimary);
-  padding-left: 1em;
-  padding-bottom: 1em;
+  background: var(--surfacePrimary);
+  cursor: pointer;
 }
 
-.credits > span {
-  display: block;
-  margin-top: 0.5em;
-  margin-left: 0;
+.sidebar-panel-toggle--open {
+  left: calc(var(--sidebar-width) - var(--nav-control-space));
 }
 
-.buffer {
-  flex-grow: 1;
+.sidebar-panel-toggle:hover,
+.sidebar-panel-toggle:focus-visible {
+  background: var(--surfaceSecondary);
 }
 
 .release-banner {

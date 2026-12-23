@@ -8,6 +8,7 @@ import { fetchURL, fetchJSON } from "./utils.ts";
 export async function search(base, sources, query, largest = false, extraParams = {}) {
   try {
     const params = {};
+    if (largest && extraParams.includeFolders) params.includeFolders = true;
 
     const rawTerms = extraParams.terms;
     const terms =

@@ -438,7 +438,8 @@ const isPreview = computed(() => getters.isPreviewView());
 
 const showWatch = computed(() => {
   if (isMediaRequest(state.req)) return false;
-  return hasDownload.value && !state.req.isDir && !getters.isShare();
+  return getters.isAdmin() && !state.user.disableSettings &&
+    hasDownload.value && !state.req.isDir && !getters.isShare();
 });
 
 const showGoToRaw = computed(() => {
@@ -757,7 +758,8 @@ function goToRaw() {
 function watchFile() {
   mutations.closeHovers();
   void router.push({
-    path: "/tools/fileWatcher",
+    path: "/settings",
+    hash: "#fileWatcher-main",
     query: {
       path: state.req?.path || "/",
       source: state.req?.source || state.sources.current || "",

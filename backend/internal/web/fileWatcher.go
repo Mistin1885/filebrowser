@@ -12,10 +12,9 @@ import (
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/events"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
-	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
-
 )
 
 // fileWatchResponse represents the response from file watch
@@ -261,6 +260,10 @@ type fileWatchSSEEvent struct {
 // @Failure 404 {object} map[string]string "File not found"
 // @Router /api/tools/file-watcher/sse [get]
 func fileWatchSSEHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	// The shared username channel cannot isolate streams between workspaces.
+	if state.WorkspacesEnabled() {
+		return http.StatusNotImplemented, fmt.Errorf("team spaces use scoped file-watcher polling")
+	}
 	// Check realtime permissions
 	if !(d.User.Permissions.Realtime) {
 		return http.StatusForbidden, fmt.Errorf("realtime permission required for SSE file watching")

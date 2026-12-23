@@ -69,6 +69,8 @@ const settings: SettingsEntry[] = [
     permissions: { admin: true },
     icon: 'movie',
   },
+  { id: 'fileWatcher', label: () => i18n.global.t('tools.fileWatcher.name'), component: 'FileWatcher', permissions: { admin: true }, icon: 'visibility' },
+  { id: 'activityViewer', label: () => i18n.global.t('tools.activityViewer.name'), component: 'ActivityViewer', permissions: { admin: true }, icon: 'monitoring' },
   { id: 'systemAdmin', label: () => i18n.global.t('settings.systemAdmin'), component: 'SystemAdmin', permissions: { admin: true }, icon: 'admin_panel_settings' },
 ];
 
@@ -126,22 +128,6 @@ const getTools = (): Tool[] => [
     icon: "interests",
     path: "/tools/materialIconPicker",
     component: "MaterialIconPicker",
-  },
-  {
-    id: "fileWatcher",
-    name: i18n.global.t("tools.fileWatcher.name"),
-    description: i18n.global.t("tools.fileWatcher.description"),
-    icon: "visibility",
-    path: "/tools/fileWatcher",
-    component: "FileWatcher",
-  },
-  {
-    id: "activityViewer",
-    name: i18n.global.t("tools.activityViewer.name"),
-    description: i18n.global.t("tools.activityViewer.description"),
-    icon: "monitoring",
-    path: "/tools/activityViewer",
-    component: "ActivityViewer",
   },
 ];
 

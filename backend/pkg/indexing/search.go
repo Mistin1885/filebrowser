@@ -92,7 +92,7 @@ func (idx *Index) SearchParsed(ctx context.Context, baseOpts iteminfo.SearchOpti
 
 		matches := itemMatchesSearchFilters(item, isDir, searchOptions, largest, nameFiltered)
 
-		if matches {
+		if matches && (searchOptions.Visible == nil || searchOptions.Visible(idx.Name, path, isDir)) {
 			resType := mimeType
 			if isDir {
 				resType = "directory"
@@ -139,7 +139,7 @@ func itemMatchesSearchFilters(item iteminfo.ItemInfo, isDir bool, searchOptions 
 		dirCondition, hasDirCondition := searchOptions.Conditions["dir"]
 		var typeMatches bool
 		if isDir {
-			typeMatches = hasDirCondition && dirCondition
+			typeMatches = searchOptions.IncludeFolders || (hasDirCondition && dirCondition)
 		} else {
 			typeMatches = !hasDirCondition || (hasDirCondition && !dirCondition)
 		}
@@ -284,7 +284,7 @@ func SearchMultiSourcesParsed(ctx context.Context, baseOpts iteminfo.SearchOptio
 
 		matches := itemMatchesSearchFilters(item, isDir, searchOptions, largest, nameFiltered)
 
-		if matches {
+		if matches && (searchOptions.Visible == nil || searchOptions.Visible(source, path, isDir)) {
 			resType := mimeType
 			if isDir {
 				resType = "directory"

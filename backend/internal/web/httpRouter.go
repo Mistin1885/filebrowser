@@ -178,11 +178,11 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	// ========================================
 	api.HandleFunc("GET /tools/search", withUser(withSearchToolAccess(searchHandler)))
 	api.HandleFunc("GET /tools/duplicate-finder", withUser(withToolAccess(users.ToolDuplicateFinder)(duplicatesHandler)))
-	api.HandleFunc("GET /tools/file-watcher", withUser(withToolAccess(users.ToolFileWatcher)(fileWatchHandler)))
-	api.HandleFunc("GET /tools/file-watcher/sse", withUser(withToolAccess(users.ToolFileWatcher)(fileWatchSSEHandler)))
-	api.HandleFunc("GET /tools/activity", withUser(withToolAccess(users.ToolActivityViewer)(ListHandler)))
-	api.HandleFunc("GET /tools/activity/grouped", withUser(withToolAccess(users.ToolActivityViewer)(GroupedHandler)))
-	api.HandleFunc("GET /tools/activity/export", withUser(withToolAccess(users.ToolActivityViewer)(ExportHandler)))
+	api.HandleFunc("GET /tools/file-watcher", withAdmin(fileWatchHandler))
+	api.HandleFunc("GET /tools/file-watcher/sse", withAdmin(fileWatchSSEHandler))
+	api.HandleFunc("GET /tools/activity", withAdmin(ListHandler))
+	api.HandleFunc("GET /tools/activity/grouped", withAdmin(GroupedHandler))
+	api.HandleFunc("GET /tools/activity/export", withAdmin(ExportHandler))
 
 	// ========================================
 	// Media Routes - /api/media/ (with public routes)

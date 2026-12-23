@@ -72,7 +72,7 @@ export async function expectLockTooltipOnRowHover(
   }).toPass({ timeout: 4000, intervals: [100, 250, 500] });
 }
 
-/** Closes the file-actions / listing context menu if it is still open. */
+/** Closes the listing context menu if it is still open. */
 export async function closeContextMenuIfOpen(page: Page): Promise<void> {
   const contextMenu = page.locator("#context-menu");
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -98,7 +98,7 @@ async function waitForContextMenuReady(page: Page, contextMenu: Locator): Promis
 }
 
 /**
- * Standalone helper function to open the context menu (File-Actions button)
+ * Standalone helper function to open the context menu on the file listing background
  * Can be used in both test fixtures and global setup
  */
 export async function openContextMenuHelper(
@@ -111,32 +111,14 @@ export async function openContextMenuHelper(
     await closeContextMenuIfOpen(page);
     await closeSharePromptIfOpen(page);
 
-    const readyMarker = page.locator('[data-testid="file-actions-ready"]');
-
-    try {
-      await readyMarker.waitFor({ state: "attached", timeout: 5000 });
-    } catch (error: unknown) {
-      const originalMessage = error instanceof Error ? error.message : String(error);
-      throw new Error(
-        `File actions are not available on this page. Check that you are on a listing view with appropriate permissions. Original error: ${originalMessage}`,
-      );
-    }
-
-    const isHidden = await readyMarker.getAttribute("data-hidden");
-    if (isHidden === "true") {
-      throw new Error(
-        "File actions button is hidden (user does not have create permissions or is on invalid share)",
-      );
-    }
-
-    const fileActionsButton = page.locator('[data-testid="file-actions-button"]');
-    await fileActionsButton.waitFor({ state: "visible", timeout: 5000 });
-    await fileActionsButton.click();
+    const listing = page.locator(".listing-view-root .listing-items");
+    await listing.click({ button: "right", position: { x: 2, y: 2 }, timeout: 5000 });
+    await waitForContextMenuReady(page, page.locator("#context-menu").last());
   }).toPass({ timeout, intervals: PLAYWRIGHT_RETRY_INTERVALS });
 }
 
 /**
- * Opens the sidebar File-Actions menu and clicks Share once the context menu is ready.
+ * Opens the listing context menu and clicks Share once the context menu is ready.
  */
 export async function openShareFromFileActions(page: Page): Promise<void> {
   await closeSharePromptIfOpen(page);

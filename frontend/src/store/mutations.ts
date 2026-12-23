@@ -478,6 +478,15 @@ export const mutations = {
   toggleSidebar() {
     state.showSidebar = !state.showSidebar;
   },
+  toggleSidebarPanel() {
+    if (getters.isMobile()) {
+      state.showSidebar = !state.showSidebar;
+      return;
+    }
+    state.sidebarCollapsed = getters.isSidebarVisible();
+    state.showSidebar = false;
+    localStorage.setItem("sidebarCollapsed", String(state.sidebarCollapsed));
+  },
   closeSidebar() {
     if (!state.showSidebar) {
       return;

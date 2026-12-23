@@ -769,6 +769,8 @@
     "timeUnit": "時間單位"
   },
   "sidebar": {
+    "collapseNavigation": "收合導覽列",
+    "expandNavigation": "展開導覽列",
     "dividerNamePlaceholder": "分隔線文字（留空則只顯示一條線）",
     "updateIsAvailable": "有可用的更新！",
     "fileActions": "檔案動作",

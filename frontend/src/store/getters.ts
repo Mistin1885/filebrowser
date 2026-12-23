@@ -358,6 +358,9 @@ export const getters = {
     if (cv === 'onlyOfficeEditor' || cv === 'wopiEditor') {
       return false
     }
+    if (!getters.isMobile() && state.sidebarCollapsed) {
+      return false
+    }
     let visible = (state.showSidebar || getters.isStickySidebar())
     if (getters.currentPromptName() && !getters.isStickySidebar()) {
       visible = false
@@ -372,12 +375,21 @@ export const getters = {
     }
     return visible
   },
+  canToggleSidebar: () => {
+    if (globalVars.disableSidebar || getters.isInvalidShare() || state.shareInfo?.disableSidebar ||
+        state.shareInfo?.shareType === "upload") {
+      return false;
+    }
+    const view = getters.currentView();
+    if (view === "onlyOfficeEditor" || view === "wopiEditor") return false;
+    return !(previewViews.includes(view) || view === "slideshow") || !!getters.previewPerms().disableHideSidebar;
+  },
   sidebarWidth: () => state.sidebar.width,
   sidebarMode: () => state.sidebar.mode,
   isStickySidebar: () => {
     let sticky = state.user?.stickySidebar
     const currentView = getters.currentView()
-    if (currentView === 'settings') {
+    if (!state.shareInfo?.singleFileShare && getters.canToggleSidebar()) {
       sticky = true
     }
     if (currentView === '' && !getters.isLoading()) {

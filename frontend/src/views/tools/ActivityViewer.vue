@@ -1268,7 +1268,7 @@ export default {
       this.selectedOptionalColumns = optionalColumnsFromRowsState(enabledRows);
     },
     updateUrl() {
-      if (!this.$route.path.startsWith("/tools/activityViewer")) return;
+      if (this.$route.hash !== "#activityViewer-main") return;
 
       void this.$nextTick().then(async () => {
         const query = {};
@@ -1354,6 +1354,7 @@ export default {
           try {
             await this.$router.replace({
               path: this.$route.path,
+              hash: this.$route.hash,
               query: Object.keys(query).length > 0 ? query : undefined,
             });
           } catch {

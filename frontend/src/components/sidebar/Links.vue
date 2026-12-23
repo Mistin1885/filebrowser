@@ -175,7 +175,7 @@ import { baseSidebarCategory, isRootOnlySidebarCategory, isSourceSidebarCategory
 import { getObjectProperty } from '@/utils/object.js';
 import IndexInfo from "@/components/files/IndexInfo.vue";
 import { globalVars } from "@/utils/constants.ts";
-import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/toolAccess.js";
+import { availableTools, hasToolAccess, isAdminToolLink, toolIdFromPath } from "@/utils/toolAccess.js";
 import { showShareDownloadPrompt } from "@/utils/download.js";
 import ShareInfo from "@/components/files/ShareInfo.vue";
 import FileTree from '@/components/files/FileTree.vue';
@@ -251,17 +251,13 @@ export default {
       return state.shareInfo?.path || "/";
     },
     sidebarLinksToDisplay() {
-      if (this.user.teamSpaces && !getters.isShare()) return (this.hasCustomLinks ? this.user.sidebarLinks : this.getDefaultLinks()).filter(link => !this.isSourceCategory(link.category));
-      // If viewing a share, use share's links
       if (getters.isShare() && state.shareInfo?.sidebarLinks?.length > 0) {
-        return state.shareInfo.sidebarLinks;
+        return state.shareInfo.sidebarLinks.filter(link => !isAdminToolLink(link.target));
       }
-      // If user has custom links, use those
-      if (this.hasCustomLinks) {
-        return this.user.sidebarLinks;
-      }
-      // Otherwise, return default links (sources)
-      return this.getDefaultLinks();
+      const links = this.hasCustomLinks ? this.user.sidebarLinks : this.getDefaultLinks();
+      const teamMode = this.user.teamSpaces && !getters.isShare();
+      return links.filter(link => !isAdminToolLink(link.target) &&
+        (!teamMode || !this.isSourceCategory(link.category)));
     },
     // List all source names for the dropdown menu
     sourceNames() {
@@ -637,7 +633,8 @@ export default {
 .sidebar-links {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   padding: 1em;
   overflow: auto;
 }

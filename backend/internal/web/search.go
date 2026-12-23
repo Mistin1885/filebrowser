@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
@@ -73,6 +73,7 @@ type scopedSourcePath struct {
 // @Param scope query []string false "Repeated: 'sourceName:relativePath' per source"
 // @Param olderThan query int false "Unix seconds; only results modified strictly before this time"
 // @Param newerThan query int false "Unix seconds; only results modified on or after this time"
+// @Param includeFolders query bool false "Include directories in size analysis"
 // @Param useWildcard query bool false "When true, match indexed file names with SQLite GLOB (wildcard patterns)"
 // @Param limit query int false "Requested advanced search limit, capped by server.searchResultsLimit (default 1000) and a hard max of 5000; omitted for quick search (100)"
 // @Param termJoin query string false "Optional: 'and' to require all repeated 'terms' match; default is OR"
@@ -83,6 +84,28 @@ func searchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	searchOptions, err := prepSearchOptions(r, d)
 	if err != nil {
 		return http.StatusBadRequest, err
+	}
+	indexes := make(map[string]*indexing.Index, len(searchOptions.sources))
+	scopeBySource := make(map[string]string, len(searchOptions.sources))
+	for _, source := range searchOptions.sources {
+		index := indexing.GetIndex(source)
+		perms, err := effectiveFilePerms(d, source)
+		if index == nil || err != nil || !perms.View {
+			return http.StatusForbidden, fmt.Errorf("user is not allowed to view this source")
+		}
+		scope, err := d.User.GetScopeForSourceName(source)
+		if err != nil || !toolPathVisible(index, scope, scope, d.User.Username, "", searchOptions.combinedPath[source], true) {
+			return http.StatusForbidden, fmt.Errorf("user is not allowed to access this location")
+		}
+		scopeBySource[source] = scope
+		indexes[source] = index
+	}
+
+	parsed := searchOptions.parsed
+	parsed.IncludeFolders = searchOptions.largest && r.URL.Query().Get("includeFolders") == "true"
+	parsed.Visible = func(source, path string, isDir bool) bool {
+		index := indexes[source]
+		return index != nil && toolPathVisible(index, searchOptions.combinedPath[source], scopeBySource[source], d.User.Username, d.User.HideFileExt, path, isDir)
 	}
 
 	searchSize := indexing.DefaultSearchResults
@@ -101,48 +124,82 @@ func searchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 
 	var response []*indexing.SearchResult
 	if len(searchOptions.sources) == 1 {
-		index := indexing.GetIndex(searchOptions.sources[0])
-		if index == nil {
-			return http.StatusBadRequest, fmt.Errorf("index not found for source %s", searchOptions.sources[0])
-		}
-		combinedPath := searchOptions.combinedPath[searchOptions.sources[0]]
-		response = index.SearchParsed(ctx, searchOptions.parsed, combinedPath, searchOptions.largest, searchSize, searchOptions.olderThanUnix, searchOptions.newerThanUnix, searchOptions.useWildcard)
+		source := searchOptions.sources[0]
+		response = indexes[source].SearchParsed(ctx, parsed, searchOptions.combinedPath[source], searchOptions.largest, searchSize, searchOptions.olderThanUnix, searchOptions.newerThanUnix, searchOptions.useWildcard)
 	} else {
-		response = indexing.SearchMultiSourcesParsed(ctx, searchOptions.parsed, searchOptions.sources, searchOptions.combinedPath, searchOptions.largest, searchSize, searchOptions.olderThanUnix, searchOptions.newerThanUnix, searchOptions.useWildcard)
+		response = indexing.SearchMultiSourcesParsed(ctx, parsed, searchOptions.sources, searchOptions.combinedPath, searchOptions.largest, searchSize, searchOptions.olderThanUnix, searchOptions.newerThanUnix, searchOptions.useWildcard)
 	}
 
-	// Filter out items that are not permitted according to access rules and trim user scope from paths
-	filteredResponse := make([]*indexing.SearchResult, 0, len(response))
-	for _, result := range response {
-		index := indexing.GetIndex(result.Source)
-		combinedPath := searchOptions.combinedPath[result.Source]
-		indexPath := utils.JoinPathAsUnix(combinedPath, result.Path)
-		if !state.AccessPermitted(index.Path, utils.IndexPathFromNormalized(indexPath, true), d.User.Username) {
-			continue // Silently skip this file/folder
+	if searchOptions.largest {
+		if err := sizeVisibleFolders(ctx, response, searchOptions.combinedPath, scopeBySource, d); err != nil {
+			return http.StatusServiceUnavailable, fmt.Errorf("could not calculate visible folder sizes")
 		}
+	}
+	filtered := make([]*indexing.SearchResult, 0, len(response))
+	for _, result := range response {
+		if searchOptions.largest && result.Type == "directory" && result.Size <= int64(parsed.LargerThan)*1024*1024 && parsed.LargerThan > 0 {
+			continue
+		}
+		combinedPath := searchOptions.combinedPath[result.Source]
 		// Remove the user scope from the path (modifying in place is safe - these are fresh allocations)
 		result.Path = strings.TrimPrefix(result.Path, combinedPath)
 		if result.Path == "" {
 			result.Path = "/"
 		}
-		filteredResponse = append(filteredResponse, result)
-		// This is to filter the ext-hidden files from search results, like the ones with the hidden property
-		if d.User.HideFileExt != "" {
-			filtered := filteredResponse[:0]
-			for _, res := range filteredResponse {
-				if res.Type == "directory" {
-					filtered = append(filtered, res)
-					continue
+		filtered = append(filtered, result)
+	}
+	return RenderJSON(w, r, filtered)
+}
+
+// Indexed directory sizes include descendants the requesting user may not be
+// able to see. Roll up visible files once per source for returned directories.
+func sizeVisibleFolders(ctx context.Context, results []*indexing.SearchResult, scanRoots, userScopes map[string]string, d *Context) error {
+	folders := make(map[string]map[string]*indexing.SearchResult)
+	for _, result := range results {
+		if result.Type != "directory" {
+			continue
+		}
+		if folders[result.Source] == nil {
+			folders[result.Source] = make(map[string]*indexing.SearchResult)
+		}
+		result.Size = 0
+		folders[result.Source][path.Clean(result.Path)] = result
+	}
+	for source, candidates := range folders {
+		index := indexing.GetIndex(source)
+		if index == nil {
+			return fmt.Errorf("index not found")
+		}
+		rows, err := indexing.GetIndexDB().SearchItems(ctx, source, scanRoots[source], false, nil)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var name, filePath, fileType string
+			var size, created, modified int64
+			var isDir, hasPreview bool
+			if err := rows.Scan(&filePath, &name, &size, &created, &modified, &fileType, &isDir, &hasPreview); err != nil {
+				rows.Close()
+				return err
+			}
+			if isDir || !toolPathVisible(index, scanRoots[source], userScopes[source], d.User.Username, d.User.HideFileExt, filePath, false) {
+				continue
+			}
+			for parent := path.Dir(filePath); ; parent = path.Dir(parent) {
+				if folder := candidates[parent]; folder != nil {
+					folder.Size += size
 				}
-				baseName := filepath.Base(res.Path)
-				if !utils.HideFileByExt(baseName, d.User.HideFileExt) {
-					filtered = append(filtered, res)
+				if parent == "/" || parent == "." {
+					break
 				}
 			}
-			filteredResponse = filtered
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
 		}
 	}
-	return RenderJSON(w, r, filteredResponse)
+	return nil
 }
 
 // parseRepeatedScopeParams interprets repeated "scope" query values as "sourceName:relativePath".

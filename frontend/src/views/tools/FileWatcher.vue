@@ -316,7 +316,7 @@ export default {
       }
     },
     async updateUrl() {
-      if (!this.$route.path.startsWith('/tools/fileWatcher')) return;
+      if (this.$route.hash !== '#fileWatcher-main') return;
       await this.$nextTick();
       const query = {};
 
@@ -346,6 +346,7 @@ export default {
       if (newQueryString !== currentQueryString) {
         this.$router.replace({
           path: this.$route.path,
+          hash: this.$route.hash,
           query: Object.keys(query).length > 0 ? query : undefined,
         }).catch(() => {});
       }
@@ -376,7 +377,7 @@ export default {
       // Check if user has realtime permissions - if so, always use SSE regardless of interval
       const realtimePerm = state.user?.permissions?.realtime;
       const hasRealtime = realtimePerm === true;
-      const useRealtime = hasRealtime;
+      const useRealtime = hasRealtime && !state.user?.teamSpaces;
 
       this.useRealtime = useRealtime;
 

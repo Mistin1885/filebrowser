@@ -9,6 +9,9 @@ import (
 var typeRegexp = regexp.MustCompile(`type:(\S+)`)
 
 type SearchOptions struct {
+	IncludeFolders bool
+	// Visible filters index rows before they count toward the result limit.
+	Visible     func(source, path string, isDir bool) bool
 	Conditions  map[string]bool
 	LargerThan  int
 	SmallerThan int
@@ -16,7 +19,7 @@ type SearchOptions struct {
 	ModifiedOlderThan int64
 	// ModifiedNewerThan is Unix seconds (UTC start of day). If > 0, item must have ModTime >= this instant.
 	ModifiedNewerThan int64
-	Terms []string
+	Terms             []string
 	// MatchAllTerms, when true and non-wildcard search, an item must contain every term (AND). When false (default), any term matches (OR).
 	// For name GLOB wildcard search, name must match every pattern when true; when false, patterns are OR-combined in SQL.
 	MatchAllTerms bool

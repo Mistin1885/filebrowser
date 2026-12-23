@@ -4,7 +4,6 @@
       v-show="!isHidden && showShelf"
       id="shelf"
       :class="{ 'add-padding': addPadding }"
-      :style="moveWithSidebar"
     >
       <Breadcrumbs v-if="showBreadcrumbs" />
       <ListingHeader v-if="showListingHeader" :hasDuration="hasDuration" />
@@ -55,10 +54,6 @@ const showShelf = computed(
 
 // Whether any file has duration metadata (scanned once per listing, shared with ListingView)
 const hasDuration = computed(() => getters.hasDuration());
-
-const moveWithSidebar = computed(() =>
-  getters.isStickySidebar() && getters.isSidebarVisible() ? { left: "var(--sidebar-width)" } : {},
-);
 
 function handleScroll(event: Event) {
   // Use requestAnimationFrame to throttle updates (like Scrollbar component)
@@ -151,8 +146,9 @@ onBeforeUnmount(() => {
   position: fixed;
   padding: 0.5em 0.75em 0;
   z-index: 1000;
-  right: 0;
-  left: 0;
+  top: var(--content-top, var(--header-height));
+  right: var(--safe-area-right);
+  left: var(--content-left, var(--safe-area-left));
   transition: left 0.22s cubic-bezier(0.2, 0, 0, 1);
   box-sizing: border-box;
   height: auto;

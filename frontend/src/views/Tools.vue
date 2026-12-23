@@ -68,9 +68,7 @@ export default {
     SizeViewer: createAsyncComponent(() => import('@/views/tools/SizeViewer.vue')),
     DuplicateFinder: createAsyncComponent(() => import('@/views/tools/DuplicateFinder.vue')),
     MaterialIconPicker: createAsyncComponent(() => import('@/views/tools/MaterialIconPicker.vue')),
-    FileWatcher: createAsyncComponent(() => import('@/views/tools/FileWatcher.vue')),
     AdvancedSearch: createAsyncComponent(() => import('@/views/tools/AdvancedSearch.vue')),
-    ActivityViewer: createAsyncComponent(() => import('@/views/tools/ActivityViewer.vue')),
   },
   computed: {
     tools() {

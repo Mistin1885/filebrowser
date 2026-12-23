@@ -6,6 +6,7 @@ import i18n from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { validateLogin } from "@/utils/auth.js";
 import { sanitizePostLoginRedirect } from "@/utils/safeRedirect.js";
+import { isAdminTool } from "@/utils/toolAccess.js";
 import { globalVars } from "@/utils/constants.ts";
 import {
   evaluateUploadNavigationGuard,
@@ -88,6 +89,14 @@ const routes: RouteRecordRaw[] = [
       },
     ],
   },
+  ...["fileWatcher", "activityViewer"].map((tool) => ({
+    path: `/tools/${tool}`,
+    redirect: (to: RouteLocation) => ({
+      path: "/settings",
+      hash: `#${tool}-main`,
+      query: to.query,
+    }),
+  })),
   {
     path: "/tools/:toolName?",
     name: "Tools",
@@ -196,7 +205,10 @@ router.beforeResolve(async (to, from) => {
 
   if (state.user?.teamSpaces && to.meta.requiresAuth) {
     const selected = new URLSearchParams(window.location.search).get("workspace") || "personal";
-    if (!to.query.workspace) return { ...to, query: { ...to.query, workspace: selected } };
+    if (!to.query.workspace) {
+      // Resolving by name could inherit the current optional toolName.
+      return { path: to.path, hash: to.hash, query: { ...to.query, workspace: selected } };
+    }
     if (to.query.workspace !== selected) {
       window.location.assign(router.resolve(to).href);
       return false;
@@ -238,6 +250,11 @@ router.beforeResolve(async (to, from) => {
       if (!getters.isAdmin()) {
         return { path: "/403" };
       }
+    }
+
+    const settingsTool = to.hash.slice(1).replace(/-main$/, "");
+    if (to.name === "Settings" && isAdminTool(settingsTool) && !getters.isAdmin()) {
+      return { path: "/403" };
     }
 
     if (to.matched.some((record) => record.meta.requireSettingsEnabled)) {

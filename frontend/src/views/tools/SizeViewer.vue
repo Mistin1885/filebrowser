@@ -303,7 +303,8 @@ export default {
           this.searchPath,
           this.selectedSource,
           query,
-          true // largest=true
+          true,
+          { includeFolders: this.includeFoldersValue }
         );
       } catch (err) {
         this.error = err.message || "Failed to fetch data";

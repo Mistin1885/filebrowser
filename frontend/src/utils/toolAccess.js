@@ -1,6 +1,29 @@
 import { getters, state } from "@/store/index.ts";
-import { tools } from "@/utils/constants.ts";
+import { globalVars, tools } from "@/utils/constants.ts";
 import { getObjectProperty } from "@/utils/object.js";
+
+export function isAdminTool(toolId) {
+  return toolId === "fileWatcher" || toolId === "activityViewer";
+}
+
+export function isAdminToolLink(target) {
+  if (!target) return false;
+  const base = new URL(globalVars.baseURL || "/", window.location.origin);
+  let link;
+  try {
+    link = new URL(target, base);
+  } catch {
+    return false;
+  }
+  if (link.origin !== base.origin) return false;
+  const path = link.pathname.startsWith(base.pathname)
+    ? link.pathname.slice(base.pathname.length)
+    : link.pathname.slice(1);
+  if (path === "settings") {
+    return isAdminTool(link.hash.slice(1).replace(/-main$/, ""));
+  }
+  return path.startsWith("tools/") && isAdminTool(path.slice("tools/".length).replace(/\/$/, ""));
+}
 
 export function toolIdFromPath(path) {
   const tool = tools().find((entry) => entry.path === path);
@@ -25,6 +48,7 @@ export function resolveHasToolAccess(toolId, {
   if (isAdmin) {
     return true;
   }
+  if (isAdminTool(toolId)) return false;
   const policyItem = policyItemFor(toolId, policyItems);
   if (policyItem?.enforced) {
     return !!policyItem.enabled;
@@ -69,6 +93,7 @@ export function normalizeUserToolAccess(toolAccess = {}, policyItems = []) {
   const normalized = {};
   const items = Array.isArray(policyItems) ? policyItems : [];
   for (const tool of tools()) {
+    if (isAdminTool(tool.id)) continue;
     const policyItem = policyItemFor(tool.id, items);
     if (policyItem?.enforced) {
       normalized[tool.id] = !!policyItem.enabled;

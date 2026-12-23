@@ -37,6 +37,7 @@ import ApiKeys from "@/views/settings/Api.vue";
 import SystemAdmin from "@/views/settings/SystemAdmin.vue";
 import MediaSettings from "@/views/settings/Media.vue";
 import NotificationsSettings from "@/views/settings/Notifications.vue";
+import { createAsyncComponent } from "@/utils/asyncComponent.js";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 import { getObjectProperty } from '@/utils/object.js';
 import { router } from "@/router/index.ts";
@@ -59,6 +60,8 @@ export default {
     MediaSettings,
     NotificationsSettings,
     LoadingSpinner,
+    FileWatcher: createAsyncComponent(() => import("@/views/tools/FileWatcher.vue")),
+    ActivityViewer: createAsyncComponent(() => import("@/views/tools/ActivityViewer.vue")),
   },
   data() {
     return {
@@ -145,7 +148,7 @@ export default {
     },
     initializeActiveSettingFromHash() {
       // Get the current hash from the URL
-      const originalHash = window.location.hash.replace('#', '');
+      const originalHash = this.$route.hash.replace('#', '');
       let hash = originalHash;
       const advancedProfile = !!state.user?.showAdvancedProfile;
       if (hash === 'profile-main' && advancedProfile) {

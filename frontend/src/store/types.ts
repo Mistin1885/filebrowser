@@ -403,6 +403,7 @@ export interface StoreState {
   activeSettingsView: string;
   isSearchActive: boolean;
   showSidebar: boolean;
+  sidebarCollapsed: boolean;
   displayPreferences: unknown;
   enforcedUserDefaults: {
     listing?: {

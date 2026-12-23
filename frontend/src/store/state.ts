@@ -33,6 +33,7 @@ export const state: StoreState = reactive({
   activeSettingsView: "",
   isSearchActive: false,
   showSidebar: false,
+  sidebarCollapsed: localStorage.getItem("sidebarCollapsed") === "true",
   displayPreferences: {},
   enforcedUserDefaults: {},
   /** Runtime media state shared by the player and general UI; null until loaded (logged-in users only). */

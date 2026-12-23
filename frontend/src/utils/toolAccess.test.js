@@ -43,7 +43,7 @@ describe("toolAccess", () => {
   });
 
   it("ignores stale effectiveToolAccess in favor of policy and overrides", () => {
-    expect(hasToolAccess("fileWatcher")).toBe(true);
+    expect(hasToolAccess("fileWatcher")).toBe(false);
     expect(hasToolAccess("sizeViewer")).toBe(false);
   });
 
@@ -59,7 +59,6 @@ describe("toolAccess", () => {
     );
     expect(normalized).toEqual({
       sizeViewer: false,
-      fileWatcher: true,
       advancedSearch: true,
     });
   });

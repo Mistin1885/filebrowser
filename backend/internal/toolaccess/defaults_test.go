@@ -30,21 +30,30 @@ func TestHasToolAccessDefaultEnabled(t *testing.T) {
 
 func TestHasToolAccessUserOverride(t *testing.T) {
 	doc := testDoc([]ToolAccessDefaultItem{
-		{ToolID: users.ToolFileWatcher, Enabled: false, Enforced: false},
+		{ToolID: users.ToolSizeViewer, Enabled: false, Enforced: false},
 	})
-	u := testUser(users.ToolAccessMap{users.ToolFileWatcher: true}, false)
-	if !HasToolAccess(u, users.ToolFileWatcher, doc) {
+	u := testUser(users.ToolAccessMap{users.ToolSizeViewer: true}, false)
+	if !HasToolAccess(u, users.ToolSizeViewer, doc) {
 		t.Fatal("expected user override to grant access")
 	}
 }
 
 func TestHasToolAccessEnforced(t *testing.T) {
 	doc := testDoc([]ToolAccessDefaultItem{
-		{ToolID: users.ToolFileWatcher, Enabled: false, Enforced: true},
+		{ToolID: users.ToolSizeViewer, Enabled: false, Enforced: true},
 	})
-	u := testUser(users.ToolAccessMap{users.ToolFileWatcher: true}, false)
-	if HasToolAccess(u, users.ToolFileWatcher, doc) {
+	u := testUser(users.ToolAccessMap{users.ToolSizeViewer: true}, false)
+	if HasToolAccess(u, users.ToolSizeViewer, doc) {
 		t.Fatal("expected enforced default to deny access")
+	}
+}
+
+func TestManagementToolsRequireAdmin(t *testing.T) {
+	for _, tool := range []users.ToolID{users.ToolFileWatcher, users.ToolActivityViewer} {
+		doc := testDoc([]ToolAccessDefaultItem{{ToolID: tool, Enabled: true, Enforced: true}})
+		if HasToolAccess(testUser(users.ToolAccessMap{tool: true}, false), tool, doc) {
+			t.Fatalf("ordinary user has access to %s", tool)
+		}
 	}
 }
 

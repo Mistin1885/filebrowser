@@ -441,11 +441,6 @@
           :description="$t('profileSettings.disableHideSidebarDescription')"
         />
         <ProfilePreferenceToggle
-          field="hideFileActions"
-          section="sidebar"
-          :name="$t('profileSettings.hideSidebarFileActions')"
-        />
-        <ProfilePreferenceToggle
           field="sticky"
           section="sidebar"
           :name="$t('profileSettings.stickySidebar')"

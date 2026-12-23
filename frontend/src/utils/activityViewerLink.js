@@ -4,7 +4,7 @@ import { router } from "@/router/index.ts";
 
 /** @typedef {Record<string, string>} ActivityViewerQuery */
 
-export const ACTIVITY_VIEWER_PATH = "tools/activityViewer";
+export const ACTIVITY_VIEWER_PATH = "settings";
 
 /**
  * @param {ActivityViewerQuery} [params]
@@ -47,7 +47,7 @@ export function activityViewerUrl(params = {}) {
   const normalizedBase = base.endsWith("/") ? base : `${base}/`;
   const path = `${normalizedBase}${ACTIVITY_VIEWER_PATH}`;
   const qs = formatActivityViewerQueryString(query);
-  return qs ? `${path}?${qs}` : path;
+  return `${qs ? `${path}?${qs}` : path}#activityViewer-main`;
 }
 
 /**
@@ -67,6 +67,7 @@ export function navigateActivityViewerHref(href) {
   void router.push({
     path,
     query: Object.fromEntries(url.searchParams.entries()),
+    hash: url.hash,
   });
 }
 

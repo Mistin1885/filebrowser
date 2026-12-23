@@ -140,11 +140,6 @@ func withWorkspaceScope(fn handleFunc) handleFunc {
 		}
 		path := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, settings.Config.Http.BaseURL), "/")
 		path = strings.TrimPrefix(path, "api/")
-		// Live file-watcher events use a shared username channel upstream and are
-		// not safe across simultaneous workspaces yet. Ordinary scoped reads work.
-		if path == "tools/file-watcher/sse" {
-			return http.StatusNotImplemented, fmt.Errorf("live file watching is not yet available in team spaces")
-		}
 		if strings.HasPrefix(path, "media/transcode/sessions/") && r.PathValue("id") != "" {
 			mgr, err := transcodeManager()
 			if err != nil {
