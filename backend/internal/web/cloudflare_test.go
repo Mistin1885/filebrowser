@@ -5,6 +5,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -17,6 +18,8 @@ import (
 	jwt "github.com/golang-jwt/jwt/v4"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/workspaces"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -25,7 +28,7 @@ type accessTestTransport func(*http.Request) (*http.Response, error)
 func (f accessTestTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
-	workspaceFixture(t)
+	root, _, _, _, _ := workspaceFixture(t)
 	setTestAuthKey(t)
 	config := settings.CloudflareAccessConfig{
 		Issuer: "https://team.cloudflareaccess.com", Audience: "filebrowser",
@@ -65,6 +68,12 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 		"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
 	}}}
 	transport := accessTestTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host == "api.github.com" && r.URL.Scheme == "https" {
+			if r.URL.Path != "/user/501" || r.Header.Get("Cookie") != "" {
+				return nil, fmt.Errorf("GitHub lookup must send only the account ID")
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"id":501,"login":"bob"}`))}, nil
+		}
 		if r.URL.Scheme+"://"+r.URL.Host != config.Issuer {
 			return nil, fmt.Errorf("unexpected identity host %s", r.URL.Host)
 		}
@@ -84,7 +93,11 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 			if cookie.Value == otherSubject {
 				sub = "subject-b"
 			}
-			payload = map[string]any{"user_uuid": sub, "login": "alice", "idp": map[string]string{"type": provider}}
+			if sub == "subject-b" {
+				payload = map[string]any{"user_uuid": sub, "id": "501", "idp": map[string]string{"type": "github", "id": "idp-config"}}
+			} else {
+				payload = map[string]any{"user_uuid": sub, "login": "alice", "idp": map[string]string{"type": provider}}
+			}
 		default:
 			return nil, fmt.Errorf("unexpected Access path %s", r.URL.Path)
 		}
@@ -138,6 +151,22 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 	}
 	admin := findSessionCookie(t, request("POST", "/login?username=admin", "", nil, "", 200))
 	request("POST", "/login?username=alice", "", nil, "", 401)
+	store, err := state.Workspaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldGitHub := users.User{
+		CloudflareIdentity: utils.HashSHA256(config.Issuer + "\x00subject-b"),
+		FrontendUser:       users.FrontendUser{Username: "bob@example.test", LoginMethod: users.LoginMethodCloudflare},
+	}
+	if err := state.CreateUser(&oldGitHub, ""); err != nil {
+		t.Fatal(err)
+	}
+	var common workspaces.Group
+	commonBody := request("PUT", "/workspaces/manage", "", admin, `{"name":"Common","autoJoinGitHub":true,"members":[]}`, 200)
+	if err := json.Unmarshal(commonBody.Body.Bytes(), &common); err != nil || !common.AutoJoinGitHub {
+		t.Fatalf("default space was not saved: %s (%v)", commonBody.Body, err)
+	}
 	legacy, err := state.GetUserByUsername("alice")
 	if err != nil {
 		t.Fatal(err)
@@ -163,13 +192,30 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 	if err := json.Unmarshal(userData.Body.Bytes(), &account); err != nil {
 		t.Fatal(err)
 	}
-	if account.Username == "alice" || account.Permissions.Admin || account.LoginMethod != users.LoginMethodCloudflare {
+	if account.Username == "alice" || account.DisplayName != "alice" || account.Permissions.Admin || account.LoginMethod != users.LoginMethodCloudflare {
 		t.Fatalf("unexpected provisioned account: %s, %s, admin=%t", account.Username, account.LoginMethod, account.Permissions.Admin)
 	}
 	stored, err := state.GetUserByUsername(account.Username)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if role, err := store.Role(common.ID, stored.ID); err != nil || role != workspaces.Editor {
+		t.Fatalf("first GitHub login did not grant Editor: %q, %v", role, err)
+	}
+	scoped, err := scopedWorkspaceUser(&stored, "team-"+common.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perms, _ := scoped.FilePermsForSourcePath(root); !perms.Create || !perms.Modify {
+		t.Fatalf("automatically enrolled Editor cannot create or edit files: %+v", perms)
+	}
+	if _, err := store.Role(common.ID, legacy.ID); !errors.Is(err, workspaces.ErrForbidden) {
+		t.Fatalf("the existing password account received the new GitHub membership: %v", err)
+	}
+	request("PATCH", "/users?username=self", github, cloudSession,
+		`{"which":["permissions"],"data":{"permissions":{"admin":true}}}`, 403)
+	request("PATCH", "/users?username="+account.Username, "", admin,
+		`{"which":["displayName"],"data":{"displayName":"someone-else"}}`, 400)
 	for _, raw := range []string{"", otherSubject, otherProvider} {
 		request("GET", "/users?username=self", raw, cloudSession, "", 401)
 	}
@@ -178,6 +224,31 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 	request("PATCH", "/users?username="+account.Username, "", admin,
 		`{"which":["permissions"],"data":{"permissions":{"admin":false,"share":true}}}`, 204)
 	request("GET", "/workspaces/manage", github, cloudSession, "", 403)
+	request("PATCH", "/users?username="+account.Username, "", admin,
+		`{"which":["permissions"],"data":{"permissions":{"admin":true,"share":true}}}`, 204)
+	request("GET", "/workspaces/manage", github, cloudSession, "", 200)
+	request("PATCH", "/users?username=admin", github, cloudSession,
+		`{"which":["permissions"],"data":{"permissions":{"admin":false}}}`, 403)
+	request("PATCH", "/users?username="+account.Username, "", admin,
+		`{"which":["permissions"],"data":{"permissions":{"admin":false,"share":true}}}`, 204)
+	request("GET", "/workspaces/manage", github, cloudSession, "", 403)
+	// The management page can change the automatically assigned role, and sign-in
+	// must preserve that choice.
+	request("PUT", "/workspaces/manage", "", admin,
+		fmt.Sprintf(`{"id":%q,"name":"Common","revision":%d,"autoJoinGitHub":true,"members":[{"userId":"%d","role":"viewer"}]}`,
+			common.ID, common.Revision+1, stored.ID), 200)
+	request("POST", "/github", github, nil, "", 200)
+	scoped, err = scopedWorkspaceUser(&stored, "team-"+common.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perms, _ := scoped.FilePermsForSourcePath(root); !perms.View || perms.Create || perms.Modify || perms.Delete {
+		t.Fatalf("manual role change did not persist through sign-in: %+v", perms)
+	}
+
+	// Removing a member must win over future sign-ins even while onboarding remains enabled.
+	request("PUT", "/workspaces/manage", "", admin,
+		fmt.Sprintf(`{"id":%q,"name":"Common","revision":%d,"autoJoinGitHub":true,"members":[]}`, common.ID, common.Revision+2), 200)
 	request("PUT", "/workspaces/manage", "", admin,
 		fmt.Sprintf(`{"name":"GitHub Team","members":[{"userId":"%d","role":"manager"}]}`, stored.ID), 200)
 	newSession := findSessionCookie(t, request("POST", "/github", github, nil, "", 200))
@@ -190,8 +261,25 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 	if err := json.Unmarshal(newUserData.Body.Bytes(), &updated); err != nil {
 		t.Fatal(err)
 	}
-	if updated.Username != account.Username || !updated.Permissions.Share {
+	if updated.Username != account.Username || !updated.Permissions.Share || updated.LoginMethod != users.LoginMethodCloudflare {
 		t.Fatal("subsequent login did not preserve account and edited permissions")
+	}
+	if _, err := store.Role(common.ID, stored.ID); !errors.Is(err, workspaces.ErrForbidden) {
+		t.Fatal("subsequent sign-in re-added a removed member")
+	}
+
+	// Access may supply a numeric identity only. Reuse an older email-based
+	// account and update its presentation without changing its stored identifier.
+	bobSession := findSessionCookie(t, request("POST", "/github", otherSubject, nil, "", 200))
+	var bob users.User
+	if err := json.Unmarshal(request("GET", "/users?username=self", otherSubject, bobSession, "", 200).Body.Bytes(), &bob); err != nil {
+		t.Fatal(err)
+	}
+	if bob.Username != oldGitHub.Username || bob.DisplayName != "bob" {
+		t.Fatalf("existing GitHub account did not retain its key and update its display name: %s / %s", bob.Username, bob.DisplayName)
+	}
+	if _, err := store.Role(common.ID, oldGitHub.ID); !errors.Is(err, workspaces.ErrForbidden) {
+		t.Fatal("existing account received a retroactive enrollment")
 	}
 	settings.Config.Auth.CloudflareAccess = settings.CloudflareAccessConfig{}
 	request("POST", "/github", github, nil, "", 404)

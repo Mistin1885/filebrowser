@@ -79,3 +79,8 @@ backend/preview/thumbnails/
 
 # Local build and verification cache
 .build-cache/
+
+# Deployment credentials
+/.env
+/.env.*
+!/.env.example

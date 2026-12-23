@@ -20,17 +20,19 @@ const Editor = "editor"
 const Manager = "manager"
 
 type Member struct {
-	UserID   uint64 `json:"userId,string"`
-	Username string `json:"username"`
-	Role     string `json:"role"`
+	UserID      uint64 `json:"userId,string"`
+	Username    string `json:"username"`
+	DisplayName string `json:"displayName,omitempty"`
+	Role        string `json:"role"`
 }
 type Group struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	Revision int64    `json:"revision"`
-	Archived bool     `json:"archived"`
-	Members  []Member `json:"members"`
-	Role     string   `json:"role,omitempty"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Revision       int64    `json:"revision"`
+	Archived       bool     `json:"archived"`
+	AutoJoinGitHub bool     `json:"autoJoinGitHub,omitempty"`
+	Members        []Member `json:"members"`
+	Role           string   `json:"role,omitempty"`
 }
 type Store struct {
 	db        *sql.DB
@@ -47,6 +49,9 @@ func New(db *sql.DB) (*Store, error) {
  group_id INTEGER NOT NULL REFERENCES workspace_groups(id) ON DELETE CASCADE,
  user_id TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('viewer','editor','manager')),
  PRIMARY KEY(group_id,user_id));
+ CREATE TABLE IF NOT EXISTS workspace_github_onboarding (
+ slot INTEGER PRIMARY KEY CHECK(slot=1),
+ group_id INTEGER NOT NULL REFERENCES workspace_groups(id) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS workspace_audit (
  id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL,
  actor TEXT NOT NULL, group_id TEXT NOT NULL, action TEXT NOT NULL);`)
@@ -63,14 +68,14 @@ func (s *Store) Role(groupID string, userID uint64) (string, error) {
 	return role, err
 }
 func (s *Store) Groups(userID uint64, admin, management bool) ([]Group, error) {
-	rows, err := s.db.Query(`SELECT id,name,revision,archived FROM workspace_groups ORDER BY name COLLATE NOCASE,id`)
+	rows, err := s.db.Query(`SELECT g.id,g.name,g.revision,g.archived,o.slot IS NOT NULL FROM workspace_groups g LEFT JOIN workspace_github_onboarding o ON o.group_id=g.id ORDER BY g.name COLLATE NOCASE,g.id`)
 	if err != nil {
 		return nil, err
 	}
 	groups := []Group{}
 	for rows.Next() {
 		var g Group
-		if err = rows.Scan(&g.ID, &g.Name, &g.Revision, &g.Archived); err != nil {
+		if err = rows.Scan(&g.ID, &g.Name, &g.Revision, &g.Archived, &g.AutoJoinGitHub); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -162,8 +167,10 @@ func (s *Store) Save(actor uint64, admin bool, g Group) (Group, error) {
 	} else {
 		var name string
 		var revision int64
-		var archived bool
-		err = tx.QueryRow(`SELECT name,revision,archived FROM workspace_groups WHERE id=?`, g.ID).Scan(&name, &revision, &archived)
+		var archived, autoJoin bool
+		err = tx.QueryRow(`SELECT g.name,g.revision,g.archived,o.slot IS NOT NULL
+			FROM workspace_groups g LEFT JOIN workspace_github_onboarding o ON o.group_id=g.id
+			WHERE g.id=?`, g.ID).Scan(&name, &revision, &archived, &autoJoin)
 		if errors.Is(err, sql.ErrNoRows) {
 			return g, ErrForbidden
 		}
@@ -178,7 +185,7 @@ func (s *Store) Save(actor uint64, admin bool, g Group) (Group, error) {
 			if tx.QueryRow(`SELECT role FROM workspace_members WHERE group_id=? AND user_id=?`, g.ID, strconv.FormatUint(actor, 10)).Scan(&actorRole) != nil || actorRole != Manager || archived {
 				return g, ErrForbidden
 			}
-			if name != g.Name || archived != g.Archived {
+			if name != g.Name || archived != g.Archived || autoJoin != g.AutoJoinGitHub {
 				return g, ErrForbidden
 			}
 			rows, err := tx.Query(`SELECT user_id,role FROM workspace_members WHERE group_id=?`, g.ID)
@@ -230,8 +237,55 @@ func (s *Store) Save(actor uint64, admin bool, g Group) (Group, error) {
 			return g, err
 		}
 	}
+	if admin {
+		// Archiving disables enrollment. Changing the default leaves current members in place.
+		g.AutoJoinGitHub = g.AutoJoinGitHub && !g.Archived
+		if err := saveGitHubOnboarding(tx, g); err != nil {
+			return g, err
+		}
+	}
 	if _, err = tx.Exec(`INSERT INTO workspace_audit(at,actor,group_id,action) VALUES(?,?,?,?)`, time.Now().Unix(), strconv.FormatUint(actor, 10), g.ID, "membership/roles updated"); err != nil {
 		return g, err
 	}
 	return g, tx.Commit()
+}
+
+// saveGitHubOnboarding replaces the single default space. Bump the old space's
+// revision so an open management form cannot silently make it the default again.
+func saveGitHubOnboarding(tx *sql.Tx, group Group) error {
+	if !group.AutoJoinGitHub {
+		_, err := tx.Exec(`DELETE FROM workspace_github_onboarding WHERE group_id=?`, group.ID)
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE workspace_groups SET revision=revision+1
+		WHERE id=(SELECT group_id FROM workspace_github_onboarding WHERE slot=1) AND id<>?`, group.ID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`INSERT INTO workspace_github_onboarding(slot,group_id) VALUES(1,?)
+		ON CONFLICT(slot) DO UPDATE SET group_id=excluded.group_id`, group.ID)
+	return err
+}
+
+// EnrollNewGitHubUser runs in the account creation transaction. A failed grant
+// rolls back the account so retrying the first sign-in also retries enrollment.
+func EnrollNewGitHubUser(tx *sql.Tx, userID uint64) error {
+	var groupID string
+	err := tx.QueryRow(`SELECT g.id FROM workspace_github_onboarding o
+		JOIN workspace_groups g ON g.id=o.group_id WHERE o.slot=1 AND g.archived=0`).Scan(&groupID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	actor := strconv.FormatUint(userID, 10)
+	if _, err := tx.Exec(`INSERT INTO workspace_members(group_id,user_id,role) VALUES(?,?,?)`, groupID, actor, Editor); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE workspace_groups SET revision=revision+1 WHERE id=?`, groupID); err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT INTO workspace_audit(at,actor,group_id,action) VALUES(?,?,?,?)`,
+		time.Now().Unix(), actor, groupID, "joined on first GitHub sign-in")
+	return err
 }

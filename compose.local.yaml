@@ -24,6 +24,8 @@ services:
       FILEBROWSER_AUTH_MODE: ${FILEBROWSER_AUTH_MODE:-local}
       CF_TEAM_DOMAIN: ${CF_TEAM_DOMAIN:-}
       CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+      CF_GITHUB_ID_MAP: ${CF_GITHUB_ID_MAP:-}
+      FILEBROWSER_ADMIN_PASSWORD: ${FILEBROWSER_ADMIN_PASSWORD:-}
       TMPDIR: /persist/tmp
     # Initialize only this application's directories, then run as UID/GID 1000.
     # Existing files/configuration are preserved across redeployments.

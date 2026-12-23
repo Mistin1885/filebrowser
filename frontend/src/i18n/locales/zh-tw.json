@@ -1368,6 +1368,8 @@
     "nextPage": "下一頁",
     "pendingChanges": "尚有未儲存的變更",
     "unsavedHelp": "請先儲存或取消變更，再切換群組。",
+    "githubDefaultSpace": "新 GitHub 使用者的預設空間",
+    "githubDefaultSpaceHelp": "首次使用 GitHub 登入的使用者會自動成為編輯者。可在此逐一調整成員角色。",
     "roleGuide": "空間角色說明",
     "viewerHelp": "瀏覽與下載檔案。",
     "editorHelp": "上傳、編輯與整理檔案。"

@@ -242,6 +242,7 @@ var frontendUserPatchableJSONFields = buildFrontendUserPatchableJSONFieldSet()
 func buildFrontendUserPatchableJSONFieldSet() map[string]struct{} {
 	out := make(map[string]struct{})
 	collectStructJSONFieldTags(reflect.TypeOf(users.FrontendUser{}), out)
+	delete(out, "displayname")
 	out["password"] = struct{}{}
 	return out
 }
@@ -521,6 +522,7 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 // PrepForFrontend fills response-only fields for GET handlers. FrontendScopes are derived from
 // persisted BackendScopes (GetFrontendScopes); they are not read from SQL and must not be written back as-is.
 func PrepForFrontend(u users.User) users.User {
+	u.DisplayName = u.GitHubDisplayName()
 	u.FrontendScopes = u.GetFrontendScopes()
 	u.Permissions = users.GlobalPermissionsOnly(u.Permissions)
 	u.SourcePermissions = nil

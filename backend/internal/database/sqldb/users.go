@@ -16,6 +16,7 @@ import (
 type UserData struct {
 	Password           string `json:"password,omitempty"`
 	CloudflareIdentity string `json:"cloudflareIdentity,omitempty"`
+	GitHubUsername     string `json:"githubUsername,omitempty"`
 	// BackendScopes: persisted source access (Name = backend path). JSON key "scopes" is historical on-disk.
 	BackendScopes            []users.BackendScope                   `json:"backendScopes"`
 	Tokens                   map[string]users.AuthToken             `json:"tokens,omitempty"`
@@ -92,6 +93,7 @@ func finishUserLoad(user *users.User, userDataJSON []byte) error {
 	}
 	user.Password = userData.Password
 	user.CloudflareIdentity = userData.CloudflareIdentity
+	user.GitHubUsername = userData.GitHubUsername
 	user.BackendScopes = userData.BackendScopes
 	user.Tokens = userData.Tokens
 	users.IndexTokensForLookup(user.Tokens)
@@ -165,6 +167,7 @@ func userDataForPersist(user *users.User) UserData {
 		TOTPNonce:                user.TOTPNonce,
 		LoginMethod:              user.LoginMethod,
 		CloudflareIdentity:       user.CloudflareIdentity,
+		GitHubUsername:           user.GitHubUsername,
 		OtpEnabled:               user.OtpEnabled,
 		Version:                  user.Version,
 		ShowFirstLogin:           user.ShowFirstLogin,
@@ -308,6 +311,28 @@ func (s *SQLStore) ListUsers() ([]*users.User, error) {
 
 // CreateUser inserts a new user. user.ID must be non-zero (state.CreateUser and migration assign ids).
 func (s *SQLStore) CreateUser(user *users.User) error {
+	return insertUser(s.db, user)
+}
+
+// CreateUserWithTx inserts the account and runs an additional write atomically.
+func (s *SQLStore) CreateUserWithTx(user *users.User, onInsert func(*sql.Tx) error) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := insertUser(tx, user); err != nil {
+		return err
+	}
+	if err := onInsert(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertUser(db interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}, user *users.User) error {
 	if user.ID == 0 {
 		return fmt.Errorf("user id must be set before insert")
 	}
@@ -320,7 +345,7 @@ func (s *SQLStore) CreateUser(user *users.User) error {
 	query := `INSERT INTO users (user_id, username, perm_api, perm_admin, perm_realtime, user_data) 
 			  VALUES (?, ?, ?, ?, ?, ?)`
 
-	_, err = s.db.Exec(query,
+	_, err = db.Exec(query,
 		userIDDBString(user.ID),
 		user.Username,
 		user.Permissions.Api,

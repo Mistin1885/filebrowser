@@ -115,3 +115,38 @@ func TestManagementResponseIsScoped(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultGitHubWorkspaceIsAdminOnlyAndExclusive(t *testing.T) {
+	s := testStore(t)
+	first, err := s.Save(1, true, Group{Name: "Common", AutoJoinGitHub: true, Members: []Member{{UserID: 2, Role: Manager}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.Save(1, true, Group{Name: "Other", Members: []Member{{UserID: 2, Role: Manager}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.AutoJoinGitHub = true
+	if _, err = s.Save(2, false, second); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("manager was allowed to change onboarding: %v", err)
+	}
+	second, err = s.Save(1, true, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Save(1, true, first); !errors.Is(err, ErrConflict) {
+		t.Fatalf("switching the default did not invalidate the old editor snapshot: %v", err)
+	}
+	groups, err := s.Groups(1, true, true)
+	if err != nil || len(groups) != 2 || groups[0].AutoJoinGitHub || !groups[1].AutoJoinGitHub {
+		t.Fatalf("expected one default space: %+v (%v)", groups, err)
+	}
+	if role, err := s.Role(first.ID, 2); err != nil || role != Manager {
+		t.Fatalf("switching the default altered existing membership: %q (%v)", role, err)
+	}
+	second.Archived = true
+	archived, err := s.Save(1, true, second)
+	if err != nil || archived.AutoJoinGitHub {
+		t.Fatalf("archiving did not turn off enrollment: %+v (%v)", archived, err)
+	}
+}

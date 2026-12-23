@@ -90,6 +90,10 @@ func validateUserInfo(newDB bool) {
 			user.Password = settings.PasswordAdminPassword()
 			user.LoginMethod = users.LoginMethodPassword
 			changedFields = append(changedFields, "permissions", "password", "loginMethod")
+			if os.Getenv("FILEBROWSER_ADMIN_PASSWORD") != "" {
+				user.RequirePasswordChange = false
+				changedFields = append(changedFields, "requirePasswordChange")
+			}
 			changePass = true
 		}
 

@@ -1368,6 +1368,8 @@
     "nextPage": "Next page",
     "pendingChanges": "Unsaved changes",
     "unsavedHelp": "Save or cancel your changes before switching groups.",
+    "githubDefaultSpace": "Default space for new GitHub users",
+    "githubDefaultSpaceHelp": "First-time GitHub users join as Editors. You can change each member’s role here.",
     "roleGuide": "About space roles",
     "viewerHelp": "Browse and download files.",
     "editorHelp": "Upload, edit and organize files."

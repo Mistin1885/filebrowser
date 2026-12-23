@@ -241,6 +241,7 @@ type FrontendUser struct {
 	AllowCustomShareURL     bool                             `json:"allowCustomShareURL"`
 	MaxConcurrentTranscodes int                              `json:"maxConcurrentTranscodes"`
 	Username                string                           `json:"username"`
+	DisplayName             string                           `json:"displayName,omitempty"` // response-only account name
 	TeamSpaces              bool                             `json:"teamSpaces,omitempty"`
 	SpaceManager            bool                             `json:"spaceManager,omitempty"`
 	FrontendScopes          []FrontendScope                  `json:"scopes"`
@@ -268,6 +269,7 @@ type User struct {
 	FrontendUser
 	ID                 uint64 `json:"id,omitempty"`
 	CloudflareIdentity string `json:"-"`
+	GitHubUsername     string `json:"-"`
 	// PermissionsFieldMask marks global permission keys a programmatic create caller
 	// explicitly supplied; not persisted. JSON create requests record key presence on
 	// Permissions.PresentGlobalKeys during decode instead.

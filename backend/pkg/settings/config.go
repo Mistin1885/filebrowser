@@ -698,7 +698,9 @@ func loadConfigWithDefaults(configFile string, generate bool) error {
 				Path: ".",
 			},
 		}
-		loadEnvConfig()
+		if err := loadEnvConfig(); err != nil {
+			return err
+		}
 		if err := loadAuthMode(); err != nil {
 			return err
 		}
@@ -792,7 +794,9 @@ func loadConfigWithDefaults(configFile string, generate bool) error {
 
 	attachSourceDefaultPermissionsFromConfig(filteredConfig)
 
-	loadEnvConfig()
+	if err := loadEnvConfig(); err != nil {
+		return err
+	}
 	if err := loadAuthMode(); err != nil {
 		return err
 	}
@@ -885,9 +889,14 @@ func validateFilePermission(fl validator.FieldLevel) bool {
 	return true
 }
 
-func loadEnvConfig() {
-	adminPassword, ok := os.LookupEnv("FILEBROWSER_ADMIN_PASSWORD")
-	if ok {
+func loadEnvConfig() error {
+	if adminPassword := os.Getenv("FILEBROWSER_ADMIN_PASSWORD"); adminPassword != "" {
+		if err := ValidatePasswordPolicy(adminPassword); err != nil {
+			return fmt.Errorf("FILEBROWSER_ADMIN_PASSWORD: %w", err)
+		}
+		if adminPassword == "admin" {
+			return fmt.Errorf("FILEBROWSER_ADMIN_PASSWORD must differ from the default placeholder")
+		}
 		logger.Info("Using admin password from FILEBROWSER_ADMIN_PASSWORD environment variable")
 		Config.Auth.Methods.PasswordAuth.AdminPassword = adminPassword
 	}
@@ -937,6 +946,7 @@ func loadEnvConfig() {
 		Config.Auth.Methods.LdapAuth.UserPassword = ldapUserPassword
 		logger.Info("Using LDAP bind password from FILEBROWSER_LDAP_USER_PASSWORD environment variable")
 	}
+	return nil
 }
 
 func SetDefaults(generate bool) Settings {

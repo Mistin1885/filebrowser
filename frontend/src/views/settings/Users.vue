@@ -45,6 +45,7 @@
       :aria-label="$t('general.users')"
       :loading="loading"
     >
+      <template #cell-username="{ row }">{{ row.displayName || row.username }}</template>
       <template #cell-loginMethod="{ row }">
         {{ row.loginMethod === "cloudflare" ? "GitHub" : row.loginMethod }}
       </template>

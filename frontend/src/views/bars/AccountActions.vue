@@ -29,11 +29,11 @@
         v-if="!user.disableSettings"
         type="button"
         class="account-profile"
-        :title="`${user.username} · ${$t('general.settings')}`"
+        :title="`${accountName} · ${$t('general.settings')}`"
         @click="openSettings"
-      ><i class="material-symbols" aria-hidden="true">person</i><span>{{ user.username }}</span></button>
-      <div v-else class="account-profile" :title="user.username">
-        <i class="material-symbols" aria-hidden="true">person</i><span>{{ user.username }}</span>
+      ><i class="material-symbols" aria-hidden="true">person</i><span>{{ accountName }}</span></button>
+      <div v-else class="account-profile" :title="accountName">
+        <i class="material-symbols" aria-hidden="true">person</i><span>{{ accountName }}</span>
       </div>
       <button
         v-if="!globalVars.noAuth"
@@ -69,6 +69,7 @@ const router = useRouter();
 const route = useRoute();
 const { t } = useI18n();
 const user = computed(() => state.user || {});
+const accountName = computed(() => user.value.displayName || user.value.username);
 const themeLocked = computed(() => ["dark", "light"].includes(state.shareInfo?.enforceDarkLightMode));
 const theme = computed(() => normalizeDarkMode(user.value.darkMode));
 const themeIcon = computed(() => ({ auto: "routine", light: "light_mode", dark: "dark_mode" })[theme.value]);

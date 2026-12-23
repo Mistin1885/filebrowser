@@ -18,13 +18,18 @@
       <p v-if="dirty" class="workspace-hint">{{ $t('workspaces.unsavedHelp') }}</p>
       <div v-if="editing" class="card workspace-panel">
         <div class="workspace-panel-heading">
-          <div><h3>{{ creating ? $t('workspaces.newGroup') : editing.name }}</h3><span class="workspace-caption">Team Space <span aria-hidden="true">·</span> {{ $t(editing.archived ? 'workspaces.archived' : 'workspaces.active') }}</span></div>
+          <div><h3>{{ creating ? $t('workspaces.newGroup') : editing.name }}</h3><span class="workspace-caption">Team Space <span aria-hidden="true">·</span> {{ $t(editing.archived ? 'workspaces.archived' : 'workspaces.active') }}<template v-if="editing.autoJoinGitHub"> · {{ $t('workspaces.githubDefaultSpace') }}</template></span></div>
           <button v-if="admin && !creating" class="action button workspace-icon" :aria-label="$t('workspaces.groupSettings')" :title="$t('workspaces.groupSettings')" :aria-expanded="showDetails" @click="showDetails=!showDetails"><i class="material-symbols" aria-hidden="true">edit</i></button>
         </div>
         <div v-if="creating || showDetails" class="group-details">
           <label for="workspace-name">{{ $t('workspaces.groupName') }}</label>
           <input id="workspace-name" v-model="editing.name" class="input" :disabled="saving" maxlength="80" autocomplete="off" />
-          <ToggleSwitch v-if="!creating" :model-value="editing.archived" :name="$t('workspaces.archived')" :description="$t('workspaces.archiveHelp')" :disabled="saving" @update:model-value="editing.archived=$event" />
+          <ToggleSwitch v-if="!creating" :model-value="editing.archived" :name="$t('workspaces.archived')" :description="$t('workspaces.archiveHelp')" :disabled="saving" @update:model-value="setArchived" />
+          <ToggleSwitch v-if="admin && (cloudflareEnabled || editing.autoJoinGitHub)"
+            v-model="editing.autoJoinGitHub"
+            :name="$t('workspaces.githubDefaultSpace')"
+            :description="$t('workspaces.githubDefaultSpaceHelp')"
+            :disabled="saving || editing.archived" />
         </div>
         <div class="member-toolbar">
           <h3>{{ $t('workspaces.members') }} <span class="member-count">{{ editing.members.length }}</span></h3>
@@ -37,9 +42,9 @@
         <div class="members-header" aria-hidden="true"><span>{{ $t('general.username') }}</span><span>{{ $t('workspaces.role') }}</span><span></span></div>
         <ul class="members-list" :aria-label="$t('workspaces.members')">
           <li v-for="member in pageMembers" :key="member.userId" class="member-row">
-            <div class="member-identity"><span class="member-avatar" aria-hidden="true"><i class="material-symbols">person</i></span><span>{{ member.username }}</span></div>
-            <div class="member-role"><ExpandDropdown :model-value="member.role" :options="roleOptions" :disabled="saving || (!admin && member.role==='manager')" :aria-label="`${member.username} — ${$t('workspaces.role')}`" @update:model-value="member.role=$event" /></div>
-            <button v-if="admin" class="action button workspace-icon remove-member" :disabled="saving" :aria-label="`${$t('workspaces.remove')} ${member.username}`" :title="$t('workspaces.remove')" @click="remove(member.userId)"><i class="material-symbols" aria-hidden="true">person_remove</i></button>
+            <div class="member-identity"><span class="member-avatar" aria-hidden="true"><i class="material-symbols">person</i></span><span>{{ member.displayName || member.username }}</span></div>
+            <div class="member-role"><ExpandDropdown :model-value="member.role" :options="roleOptions" :disabled="saving || (!admin && member.role==='manager')" :aria-label="`${member.displayName || member.username} — ${$t('workspaces.role')}`" @update:model-value="member.role=$event" /></div>
+            <button v-if="admin" class="action button workspace-icon remove-member" :disabled="saving" :aria-label="`${$t('workspaces.remove')} ${member.displayName || member.username}`" :title="$t('workspaces.remove')" @click="remove(member.userId)"><i class="material-symbols" aria-hidden="true">person_remove</i></button>
           </li>
         </ul>
         <div v-if="!filteredMembers.length" class="workspace-empty"><i class="material-symbols" aria-hidden="true">group</i><p>{{ $t(search ? 'workspaces.noMatches' : 'workspaces.noMembers') }}</p></div>
@@ -59,6 +64,7 @@
 </template>
 <script>
 import { state } from '@/store/index.ts';
+import { globalVars } from '@/utils/constants.ts';
 import { workspaceApi } from '@/utils/workspaces.js';
 import ExpandDropdown from '@/components/settings/ExpandDropdown.vue';
 import ToggleSwitch from '@/components/settings/ToggleSwitch.vue';
@@ -68,11 +74,12 @@ export default {
   data: () => ({groups:[], users:[], loading:true, saving:false, error:'', saved:false, editing:null, original:'', selectedId:'', newMember:null, creating:false, showDetails:false, search:'', page:1, pageSize:10}),
   computed: {
     admin: () => !!state.user.permissions.admin,
+    cloudflareEnabled: () => !!globalVars.cloudflareAvailable,
     dirty() { return !!this.editing && JSON.stringify(this.editing)!==this.original; },
     groupOptions() { return this.groups.map(g=>({value:g.id,label:g.name+(g.archived ? ` · ${this.$t('workspaces.archived')}` : '')})); },
     roleOptions() { return ['viewer','editor',...(this.admin || this.editing?.members.some(m=>m.role==='manager') ? ['manager'] : [])].map(value=>({value,label:this.$t('workspaces.'+value),disabled:!this.admin && value==='manager'})); },
-    availableUsers() { return this.users.filter(u=>!this.editing?.members.some(m=>m.userId===u.userId)).map(u=>({value:u.userId,label:u.username})); },
-    filteredMembers() { return (this.editing?.members || []).filter(m=>m.username.toLocaleLowerCase().includes(this.search.trim().toLocaleLowerCase())).slice().sort((a,b)=>a.username.localeCompare(b.username)); },
+    availableUsers() { return this.users.filter(u=>!this.editing?.members.some(m=>m.userId===u.userId)).map(u=>({value:u.userId,label:u.displayName || u.username})); },
+    filteredMembers() { return (this.editing?.members || []).filter(m=>(m.displayName || m.username).toLocaleLowerCase().includes(this.search.trim().toLocaleLowerCase())).slice().sort((a,b)=>(a.displayName || a.username).localeCompare(b.displayName || b.username)); },
     pageCount() { return Math.max(1,Math.ceil(this.filteredMembers.length/this.pageSize)); },
     pageMembers() { return this.filteredMembers.slice((this.page-1)*this.pageSize,this.page*this.pageSize); },
   },
@@ -96,9 +103,13 @@ export default {
       if(this.editing) delete this.editing.role;
       this.original=JSON.stringify(this.editing); this.creating=false; this.showDetails=false; this.search=''; this.page=1; this.newMember=null;
     },
-    create() { this.editing={id:'',name:'',revision:0,archived:false,members:[]}; this.original=''; this.creating=true; this.saved=false; this.error=''; this.search=''; this.page=1; },
+    create() { this.editing={id:'',name:'',revision:0,archived:false,autoJoinGitHub:false,members:[]}; this.original=''; this.creating=true; this.saved=false; this.error=''; this.search=''; this.page=1; },
+    setArchived(archived) {
+      this.editing.archived = archived;
+      if (archived) this.editing.autoJoinGitHub = false;
+    },
     cancel() { this.selectGroup(this.selectedId); this.error=''; },
-    add() { const user=this.users.find(u=>u.userId===this.newMember); if(user) { this.editing.members.push({...user,role:'viewer'}); this.search=user.username; } this.newMember=null; this.saved=false; },
+    add() { const user=this.users.find(u=>u.userId===this.newMember); if(user) { this.editing.members.push({...user,role:'viewer'}); this.search=user.displayName || user.username; } this.newMember=null; this.saved=false; },
     remove(id) { this.editing.members=this.editing.members.filter(m=>m.userId!==id); this.saved=false; },
     async save() {
       this.saving=true; this.error=''; this.saved=false;

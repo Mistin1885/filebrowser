@@ -231,13 +231,30 @@ func workspaceManagementHandler(w http.ResponseWriter, r *http.Request, d *Conte
 		return http.StatusForbidden, workspaces.ErrForbidden
 	}
 	accounts := []workspaces.Member{}
+	displayNames := make(map[uint64]string)
 	if admin {
 		all, err := state.GetAllUsers()
 		if err != nil {
 			return http.StatusInternalServerError, err
 		}
 		for _, u := range all {
-			accounts = append(accounts, workspaces.Member{UserID: u.ID, Username: u.Username})
+			displayNames[u.ID] = u.GitHubDisplayName()
+			accounts = append(accounts, workspaces.Member{
+				UserID: u.ID, Username: u.Username, DisplayName: displayNames[u.ID],
+			})
+		}
+	}
+	for i := range groups {
+		for j := range groups[i].Members {
+			member := &groups[i].Members[j]
+			displayName, ok := displayNames[member.UserID]
+			if !ok {
+				if account, err := state.GetUserByID(member.UserID); err == nil {
+					displayName = account.GitHubDisplayName()
+				}
+				displayNames[member.UserID] = displayName
+			}
+			member.DisplayName = displayName
 		}
 	}
 	return RenderJSON(w, r, map[string]any{"admin": admin, "groups": groups, "users": accounts})

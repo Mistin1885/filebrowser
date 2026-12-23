@@ -289,6 +289,7 @@ export interface UserObject {
   };
   loginType: string;
   username: string;
+  displayName?: string;
   quickDownloadEnabled: boolean;
   gallerySize: number;
   singleClick: boolean;

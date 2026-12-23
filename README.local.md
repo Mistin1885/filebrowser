@@ -31,10 +31,15 @@ missing directories and the initial configuration, then starts File Browser as
 UID/GID 1000. Existing configuration and files are preserved. Only `files` is
 exposed as an application source; the database and configuration are outside it.
 
-Password authentication is enabled and public signup is disabled. File Browser
-generates an initial `admin` password on first startup; find it in the deployment's
-**Log** tab. It is not stored in this repository or in Compose. Change it in the
-application after signing in.
+Password authentication is enabled and public signup is disabled. To set the
+password administrator's credential, copy `.env.example` to `.env` and set
+`FILEBROWSER_ADMIN_PASSWORD` to a unique password of at least 12 characters.
+For a Git-based Deploy Monitor deployment, set the same variable in its
+**Environment** panel. `compose.local.yaml` passes it into the container.
+Recreate the service to apply changes. A set password is applied at startup,
+including for an existing password administrator. With the variable empty,
+FileBrowser keeps the existing password or generates an initial one on a
+fresh database and writes it to the deployment's **Log**. Keep `.env` private.
 
 ## Original deployment verification (2026-12-08 morning, Asia/Taipei)
 
@@ -92,12 +97,25 @@ With `compose.local.yaml`, pass them from the shell or a Compose environment
 file before rebuilding and recreating the service. With Deploy Monitor's
 image-only Compose, add them under `services.filebrowser.environment` (or pass
 them through with Compose interpolation from the **Environment** panel)
-and deploy an image built from this checkout.
+and deploy an image built from this checkout. In the image-only definition, also
+pass through `FILEBROWSER_ADMIN_PASSWORD` if using it and `CF_GITHUB_ID_MAP`
+if required for profile lookup.
 
 - Staff open the Access-protected hostname and choose **Sign in with GitHub**.
-  Their first login creates an account with the default user permissions and
-  no team memberships. Assign permissions in **Settings → Users** and team
-  roles in **Settings → Groups and space permissions**.
+  Their first login creates an ordinary account. In **Settings → Groups & space
+  permissions**, an administrator can enable **Default space for new GitHub users**
+  on one active Team Space. Newly created GitHub accounts join that space as
+  Editors. Administrators can then change each member's role or remove them.
+  Future sign-ins preserve those changes. Existing users can be added manually.
+- The account label uses the verified GitHub login or looks it up by numeric
+  GitHub user ID. If Access returns neither, configure the optional
+  `CF_GITHUB_ID_MAP='{"access-user-uuid":12345678}'` mapping. An unavailable
+  lookup leaves the last known name or shows a generated handle instead of
+  email. The local account ID, files and memberships stay associated with the
+  same verified Access identity.
+- In **Settings → Users → Edit → Permissions**, a FileBrowser administrator can
+  grant another account **Administrator**. A promoted GitHub account continues
+  signing in with GitHub.
 - The configured password administrator (`admin` by default) chooses
   **Administrator password login** with the existing password and MFA. To use
   password login independently of the public hostname's Access policy, open

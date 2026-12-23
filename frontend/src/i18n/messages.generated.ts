@@ -1265,6 +1265,8 @@ export interface MessageParams {
   "workspaces.nextPage": never;
   "workspaces.pendingChanges": never;
   "workspaces.unsavedHelp": never;
+  "workspaces.githubDefaultSpace": never;
+  "workspaces.githubDefaultSpaceHelp": never;
   "workspaces.roleGuide": never;
   "workspaces.viewerHelp": never;
   "workspaces.editorHelp": never;
