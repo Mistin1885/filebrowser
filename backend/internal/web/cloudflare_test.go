@@ -67,12 +67,16 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 		"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
 		"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
 	}}}
+	githubAvailable := true
 	transport := accessTestTransport(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Host == "api.github.com" && r.URL.Scheme == "https" {
 			if r.URL.Path != "/user/501" || r.Header.Get("Cookie") != "" {
 				return nil, fmt.Errorf("GitHub lookup must send only the account ID")
 			}
-			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"id":501,"login":"bob"}`))}, nil
+			if !githubAvailable {
+				return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: http.NoBody}, nil
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"id":501,"login":"bob_team"}`))}, nil
 		}
 		if r.URL.Scheme+"://"+r.URL.Host != config.Issuer {
 			return nil, fmt.Errorf("unexpected identity host %s", r.URL.Host)
@@ -94,7 +98,7 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 				sub = "subject-b"
 			}
 			if sub == "subject-b" {
-				payload = map[string]any{"user_uuid": sub, "id": "501", "idp": map[string]string{"type": "github", "id": "idp-config"}}
+				payload = map[string]any{"user_uuid": sub, "id": 501, "idp": map[string]string{"type": "github", "id": "idp-config"}}
 			} else {
 				payload = map[string]any{"user_uuid": sub, "login": "alice", "idp": map[string]string{"type": provider}}
 			}
@@ -155,9 +159,10 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	oldIdentity := utils.HashSHA256(config.Issuer + "\x00subject-b")
 	oldGitHub := users.User{
-		CloudflareIdentity: utils.HashSHA256(config.Issuer + "\x00subject-b"),
-		FrontendUser:       users.FrontendUser{Username: "bob@example.test", LoginMethod: users.LoginMethodCloudflare},
+		CloudflareIdentity: oldIdentity,
+		FrontendUser:       users.FrontendUser{Username: users.CloudflareAccountAlias(oldIdentity), LoginMethod: users.LoginMethodCloudflare},
 	}
 	if err := state.CreateUser(&oldGitHub, ""); err != nil {
 		t.Fatal(err)
@@ -268,15 +273,39 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 		t.Fatal("subsequent sign-in re-added a removed member")
 	}
 
-	// Access may supply a numeric identity only. Reuse an older email-based
-	// account and update its presentation without changing its stored identifier.
-	bobSession := findSessionCookie(t, request("POST", "/github", otherSubject, nil, "", 200))
-	var bob users.User
-	if err := json.Unmarshal(request("GET", "/users?username=self", otherSubject, bobSession, "", 200).Body.Bytes(), &bob); err != nil {
+	// An existing session can backfill the name from an Access identity with
+	// only a numeric ID. A temporary lookup failure must leave the session usable.
+	bobSession := &http.Cookie{Name: sessionCookieName, Value: testSessionToken(t, &oldGitHub, time.Hour)}
+	readAccount := func(path, assertion string, cookie *http.Cookie) users.FrontendUser {
+		t.Helper()
+		var data users.FrontendUser
+		if err := json.Unmarshal(request("GET", path, assertion, cookie, "", 200).Body.Bytes(), &data); err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	githubAvailable = false
+	if bob := readAccount("/users?username=self", otherSubject, bobSession); bob.DisplayName != oldGitHub.Username {
+		t.Fatalf("unexpected name before GitHub lookup succeeds: %q", bob.DisplayName)
+	}
+	githubAvailable = true
+	bob := readAccount("/users?username=self", otherSubject, bobSession)
+	if bob.Username != oldGitHub.Username || bob.DisplayName != "bob_team" {
+		t.Fatalf("existing GitHub account did not retain its key and update its display name: %s / %s", bob.Username, bob.DisplayName)
+	}
+	var managedUsers []users.FrontendUser
+	if err := json.Unmarshal(request("GET", "/users", "", admin, "", 200).Body.Bytes(), &managedUsers); err != nil {
 		t.Fatal(err)
 	}
-	if bob.Username != oldGitHub.Username || bob.DisplayName != "bob" {
-		t.Fatalf("existing GitHub account did not retain its key and update its display name: %s / %s", bob.Username, bob.DisplayName)
+	listed := false
+	for _, user := range managedUsers {
+		listed = listed || (user.Username == bob.Username && user.DisplayName == bob.DisplayName)
+	}
+	if !listed {
+		t.Fatal("user management did not list the verified GitHub handle")
+	}
+	if managed := readAccount("/users?username="+bob.Username, "", admin); managed.DisplayName != bob.DisplayName {
+		t.Fatalf("user management details showed a different display name: %q", managed.DisplayName)
 	}
 	if _, err := store.Role(common.ID, oldGitHub.ID); !errors.Is(err, workspaces.ErrForbidden) {
 		t.Fatal("existing account received a retroactive enrollment")

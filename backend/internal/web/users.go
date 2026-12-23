@@ -60,6 +60,7 @@ func userGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, er
 		if state.WorkspacesEnabled() {
 			u = *d.User
 		}
+		refreshMissingGitHubUsername(r, &u)
 		u = PrepForFrontend(u)
 		return RenderJSON(w, r, u.FrontendUser)
 	}

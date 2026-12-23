@@ -107,8 +107,10 @@ if required for profile lookup.
   on one active Team Space. Newly created GitHub accounts join that space as
   Editors. Administrators can then change each member's role or remove them.
   Future sign-ins preserve those changes. Existing users can be added manually.
-- The account label uses the verified GitHub login or looks it up by numeric
-  GitHub user ID. If Access returns neither, configure the optional
+- The header and user management display the verified GitHub login. FileBrowser
+  looks it up by numeric GitHub user ID when Access supplies one. Existing
+  sessions with a missing name retry the lookup when the user reloads the app.
+  If Access returns neither the ID nor the login, configure the optional
   `CF_GITHUB_ID_MAP='{"access-user-uuid":12345678}'` mapping. An unavailable
   lookup leaves the last known name or shows a generated handle instead of
   email. The local account ID, files and memberships stay associated with the

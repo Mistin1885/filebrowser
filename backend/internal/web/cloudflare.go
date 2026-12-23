@@ -58,7 +58,7 @@ var (
 	cloudflareClientMu sync.Mutex
 	cloudflareClient   *cloudflareAccess
 	cloudflareCreateMu sync.Mutex
-	githubLogin        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}$`)
+	githubLogin        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$`)
 )
 
 func configuredCloudflareAccess() *cloudflareAccess {
@@ -159,38 +159,40 @@ func (a *cloudflareAccess) fetchGitHubProfile(ctx context.Context, assertion str
 		identity.Subject != token.Subject || identity.IDP.Type != "github" {
 		return githubProfile{}, errors.New("sign in to Cloudflare Access with GitHub")
 	}
+	profile := githubProfile{}
 	if githubLogin.MatchString(identity.Login) {
-		return githubProfile{username: identity.Login}, nil
+		profile.username = identity.Login
 	}
-	accountID, _ := strconv.ParseInt(strings.Trim(string(identity.ID), `"`), 10, 64)
-	if accountID <= 0 && a.config.GitHubIDMap != "" {
+	if id, err := strconv.ParseInt(strings.Trim(string(identity.ID), `"`), 10, 64); err == nil && id > 0 {
+		profile.accountID = id
+	}
+	if profile.accountID <= 0 && profile.username == "" && a.config.GitHubIDMap != "" {
 		var identities map[string]int64
 		if json.Unmarshal([]byte(a.config.GitHubIDMap), &identities) == nil {
-			accountID = identities[token.Subject]
+			profile.accountID = identities[token.Subject]
 		}
 	}
-	return githubProfile{accountID: accountID}, nil
+	return profile, nil
 }
 
-// Resolve the handle only on explicit sign-in. GitHub's public API receives
-// the numeric account ID without any Access token or user email.
+// GitHub's public API receives the numeric account ID without any Access token or user email.
 func (a *cloudflareAccess) githubAccountName(ctx context.Context, profile githubProfile) string {
-	if profile.username != "" || profile.accountID <= 0 {
+	if profile.accountID <= 0 {
 		return profile.username
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		"https://api.github.com/user/"+strconv.FormatInt(profile.accountID, 10), nil)
 	if err != nil {
-		return ""
+		return profile.username
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	resp, err := a.client.Do(req)
 	if err != nil {
-		return ""
+		return profile.username
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return ""
+		return profile.username
 	}
 	var account struct {
 		ID    int64  `json:"id"`
@@ -198,13 +200,26 @@ func (a *cloudflareAccess) githubAccountName(ctx context.Context, profile github
 	}
 	if json.NewDecoder(io.LimitReader(resp.Body, 128<<10)).Decode(&account) != nil ||
 		account.ID != profile.accountID || !githubLogin.MatchString(account.Login) {
-		return ""
+		return profile.username
 	}
 	return account.Login
 }
 
 func cloudflareIdentity(token *oidc.IDToken) string {
 	return utils.HashSHA256(token.Issuer + "\x00" + token.Subject)
+}
+
+func saveGitHubUsername(user *users.User, name string) error {
+	if name == "" || name == user.GitHubUsername {
+		return nil
+	}
+	updated := *user
+	updated.GitHubUsername = name
+	if err := state.UpdateUser(&updated, "", "GitHubUsername"); err != nil {
+		return err
+	}
+	user.GitHubUsername = name
+	return nil
 }
 
 func findOrCreateCloudflareUser(identity, preferredName string) (*users.User, error) {
@@ -219,12 +234,8 @@ func findOrCreateCloudflareUser(identity, preferredName string) (*users.User, er
 	nameTaken := strings.EqualFold(preferredName, settings.PasswordAdminUsername())
 	for _, account := range accounts {
 		if account.LoginMethod == users.LoginMethodCloudflare && account.CloudflareIdentity == identity {
-			if preferredName != "" && preferredName != account.GitHubUsername {
-				account.GitHubUsername = preferredName
-				if err := state.UpdateUser(&account, "", "GitHubUsername"); err != nil {
-					return nil, err
-				}
-				return &account, nil
+			if err := saveGitHubUsername(&account, preferredName); err != nil {
+				return nil, err
 			}
 			return &account, nil
 		}
@@ -295,12 +306,30 @@ func authModeAllowsRequest(r *http.Request, user *users.User) bool {
 		// Named API keys may omit the admin permission after applying their caps.
 		return user.LoginMethod == users.LoginMethodPassword && user.Username == settings.PasswordAdminUsername()
 	}
-	access := configuredCloudflareAccess()
-	assertion := r.Header.Get(cloudflareAssertionHeader)
-	token, err := access.verify(r.Context(), assertion)
-	if err != nil || user.CloudflareIdentity != cloudflareIdentity(token) {
-		return false
-	}
-	_, err = access.verifiedGitHubProfile(r.Context(), assertion, token)
+	_, err := configuredCloudflareAccess().profileForUser(r, user)
 	return err == nil
+}
+
+func (a *cloudflareAccess) profileForUser(r *http.Request, user *users.User) (githubProfile, error) {
+	assertion := r.Header.Get(cloudflareAssertionHeader)
+	token, err := a.verify(r.Context(), assertion)
+	if err != nil || user.CloudflareIdentity != cloudflareIdentity(token) {
+		return githubProfile{}, fileErrors.ErrUnauthorized
+	}
+	return a.verifiedGitHubProfile(r.Context(), assertion, token)
+}
+
+// Backfill the display name when an existing Cloudflare session loads its profile.
+func refreshMissingGitHubUsername(r *http.Request, user *users.User) {
+	if !settings.CloudflareMode() || user.LoginMethod != users.LoginMethodCloudflare || user.GitHubUsername != "" {
+		return
+	}
+	access := configuredCloudflareAccess()
+	profile, err := access.profileForUser(r, user)
+	if err != nil {
+		return
+	}
+	if err := saveGitHubUsername(user, access.githubAccountName(r.Context(), profile)); err != nil {
+		logger.Errorf("Unable to update GitHub display name: %v", err)
+	}
 }

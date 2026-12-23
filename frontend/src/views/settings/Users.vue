@@ -128,6 +128,7 @@ export default {
           key: "username",
           label: this.$t("general.username"),
           sortable: true,
+          sortFn: (a, b) => (a.displayName || a.username).localeCompare(b.displayName || b.username),
         },
         {
           key: "loginMethod",
