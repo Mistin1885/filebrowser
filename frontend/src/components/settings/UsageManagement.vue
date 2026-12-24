@@ -8,7 +8,7 @@
     <p class="usage-time" role="status">{{ report.at ? $t('usage.updated', {time:date(report.at)}) : $t('usage.initial') }} <span v-if="report.running && report.at">· {{ $t('usage.scanningHelp') }}</span></p>
     <p v-if="report.incomplete" class="usage-notice" role="status">{{ $t('usage.incompleteHelp') }}</p>
     <template v-if="report.ready">
-      <div class="usage-summary">
+      <div v-if="report.at" class="usage-summary">
         <div v-for="item in summary" :key="item.key" class="card usage-stat"><span><i class="material-symbols" aria-hidden="true">{{ item.icon }}</i>{{ item.label }}</span><strong>{{ size(value(report.totals[item.key])) }}</strong><small>{{ $t('usage.fileCount', {count:report.totals[item.key].files}) }}</small></div>
       </div>
       <div v-if="report.diskKnown" class="usage-disk">
@@ -18,6 +18,10 @@
       </div>
       <div class="usage-tabs" role="tablist" :aria-label="$t('usage.category')"><button v-for="tab in categories" :key="tab.key" class="button" role="tab" :aria-selected="kind===tab.key" :class="{selected:kind===tab.key}" @click="category(tab.key)">{{ tab.label }}</button></div>
       <nav v-if="space" class="usage-breadcrumbs" :aria-label="$t('usage.location')"><button @click="openSpace('')">{{ $t(kind==='personal'?'usage.users':'usage.teams') }}</button><i class="material-symbols" aria-hidden="true">chevron_right</i><button @click="openPath('')">{{ report.spaceName }}</button><template v-for="crumb in crumbs" :key="crumb.path"><i class="material-symbols" aria-hidden="true">chevron_right</i><button @click="openPath(crumb.path)">{{ crumb.name }}</button></template></nav>
+      <div v-if="space && area === 'files' && !policyVisible && !loading && !report.spaceOrphan" class="usage-policy-toolbar">
+        <button class="button" type="button" @click="policyVisible = true">{{ $t('usage.policies') }}</button>
+      </div>
+      <WorkspacePolicies v-if="space && area === 'files' && policyVisible" :key="space" :space="space" :path="path" @close="policyVisible = false" />
       <div class="card usage-panel" :aria-busy="loading">
         <div class="usage-toolbar">
           <label class="usage-search"><span class="sr-only">{{ $t('usage.search') }}</span><input v-model="search" class="input" type="search" :placeholder="$t('usage.search')" /></label>
@@ -27,7 +31,7 @@
         <div class="usage-columns" :class="{browse:space}" aria-hidden="true"><span>{{ $t('usage.name') }}</span><span>{{ $t(space ? 'usage.size' : 'usage.files') }}</span><span>{{ $t(space ? 'usage.share' : 'usage.trash') }}</span><span>{{ $t(space ? 'usage.modified' : 'usage.total') }}</span></div>
         <ul class="usage-list" :aria-label="$t('usage.title')">
           <li v-for="row in report.rows" :key="row.id" class="usage-row" :class="{browse:space}">
-            <div class="usage-identity"><i class="material-symbols" aria-hidden="true">{{ icon(row) }}</i><div><button v-if="!row.pending && (!space || row.kind==='folder')" class="usage-name" @click="space ? openPath(row.id) : openSpace(row.id)">{{ row.name }}</button><span v-else class="usage-name">{{ row.name }}</span><small>{{ row.pending ? $t('usage.pending') : $t('usage.fileCount',{count:row.files.files}) }}<span v-if="row.archived"> · {{ $t('workspaces.archived') }}</span><span v-if="row.orphan"> · {{ $t('usage.orphan') }}</span><span v-if="row.files.incomplete || row.trash?.incomplete"> · {{ $t('usage.partial') }}</span><span v-if="row.files.estimated"> · {{ $t('usage.estimated') }}</span><span v-if="row.files.shared"> · {{ $t('usage.hardlink') }}</span><span v-if="row.kind==='symlink' || row.kind==='special'"> · {{ $t('usage.excluded') }}</span></small></div></div>
+            <div class="usage-identity"><i class="material-symbols" aria-hidden="true">{{ icon(row) }}</i><div><button v-if="!row.pending && (!space || row.kind==='folder')" class="usage-name" @click="space ? openPath(row.id) : openSpace(row.id)">{{ row.name }}</button><span v-else class="usage-name">{{ row.name }}</span><button v-if="!space && !row.orphan" class="usage-policy-link" type="button" @click="openSpace(row.id, true)">{{ $t('usage.policies') }}</button><small>{{ row.pending ? $t('usage.pending') : $t('usage.fileCount',{count:row.files.files}) }}<span v-if="row.archived"> · {{ $t('workspaces.archived') }}</span><span v-if="row.orphan"> · {{ $t('usage.orphan') }}</span><span v-if="row.files.incomplete || row.trash?.incomplete"> · {{ $t('usage.partial') }}</span><span v-if="row.files.estimated"> · {{ $t('usage.estimated') }}</span><span v-if="row.files.shared"> · {{ $t('usage.hardlink') }}</span><span v-if="row.kind==='symlink' || row.kind==='special'"> · {{ $t('usage.excluded') }}</span></small></div></div>
             <template v-if="!row.pending">
               <div class="usage-number"><small class="mobile-label">{{ $t(space ? 'usage.size' : 'usage.files') }}</small><UsageMeter :amount="value(row.files)" :total="meterTotal" :label="`${row.name} · ${$t(space ? 'usage.folderRatio' : 'usage.diskRatio')}`" /></div>
               <div v-if="!space" class="usage-number"><small class="mobile-label">{{ $t('usage.trash') }}</small><UsageMeter :amount="value(row.trash)" :total="meterTotal" :label="`${row.name} · ${$t('usage.trash')} · ${$t('usage.diskRatio')}`" /></div>
@@ -48,11 +52,12 @@
 import { workspaceApi } from '@/utils/workspaces.js';
 import { getHumanReadableFilesize } from '@/utils/filesizes.js';
 import ExpandDropdown from '@/components/settings/ExpandDropdown.vue';
+import WorkspacePolicies from '@/components/settings/WorkspacePolicies.vue';
 import UsageMeter from '@/components/settings/UsageMeter.vue';
 import LoadingSpinner from '@/components/LoadingSpinner.vue';
 export default {
- components:{ExpandDropdown,LoadingSpinner,UsageMeter},
- data:()=>({report:{},kind:'personal',space:'',path:'',area:'files',metric:'allocated',sort:'size',search:'',page:1,loading:true,refreshing:false,error:'',timer:null,debounce:null,request:0,disposed:false,ticks:0}),
+ components:{ExpandDropdown,LoadingSpinner,UsageMeter,WorkspacePolicies},
+ data:()=>({report:{},policyVisible:false,kind:'personal',space:'',path:'',area:'files',metric:'allocated',sort:'size',search:'',page:1,loading:true,refreshing:false,error:'',timer:null,debounce:null,request:0,disposed:false,ticks:0}),
  computed:{
   meterTotal(){return this.space ? this.value(this.report.folder) : this.report.diskKnown ? this.report.diskTotal : null;},
   diskAvailablePercent(){return this.report.diskTotal>0 ? Math.min(100,Math.max(0,Math.round(this.report.diskFree/this.report.diskTotal*1000)/10)) : 0;},
@@ -80,8 +85,8 @@ export default {
   },
   async refresh(){this.refreshing=true;try{await workspaceApi.refreshUsage();await this.load(false);}catch(e){this.error=e.message;}finally{this.refreshing=false;}},
   reset(){this.page=1;this.search='';clearTimeout(this.debounce);this.load();},
-  category(kind){this.kind=kind;this.space='';this.path='';this.area='files';this.reset();},
-  openSpace(id){this.space=id;this.path='';this.area='files';this.reset();},
+  category(kind){this.kind=kind;this.space='';this.policyVisible=false;this.path='';this.area='files';this.reset();},
+  openSpace(id, policies=false){this.space=id;this.policyVisible=policies;this.path='';this.area='files';this.reset();},
   openPath(path){this.path=path;this.reset();},
   setArea(area){this.area=area;this.path='';this.reset();},
   setMetric(metric){this.metric=metric;this.page=1;this.load();},
@@ -113,6 +118,9 @@ export default {
 .usage-tabs .button{margin:0;background:transparent;color:inherit;box-shadow:none}.usage-tabs .selected{background:var(--primaryColor);color:var(--onPrimaryColor,white)}
 .usage-breadcrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:.25em;margin:1em 0;line-height:1.5}
 .usage-breadcrumbs button{border:0;background:none;color:var(--primaryColor);cursor:pointer;padding:.25em;overflow-wrap:anywhere;max-width:100%;text-align:left;font:inherit}
+.usage-policy-toolbar{display:flex;justify-content:flex-start;margin-bottom:1em}.usage-policy-toolbar .button{margin:0}
+.usage-policy-link{display:block;border:0;background:none;color:var(--primaryColor);padding:.3em 0 0;cursor:pointer;font:inherit;font-size:.85em;text-align:left}
+.usage-policy-link:hover{text-decoration:underline}
 .usage-panel{margin:0;overflow:visible;min-width:0}
 .usage-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:1em;padding:1.25em}
 .usage-search{flex:1;min-width:10em}.usage-search .input{width:100%;margin:0}

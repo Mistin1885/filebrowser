@@ -158,14 +158,21 @@ func GetFolderQuotaByPathAndUser(source, path string, userID uint64) (*quota.Fol
 	path = normalizeQuotaPath(path)
 	quotasMux.RLock()
 	defer quotasMux.RUnlock()
+	if q := findFolderQuotaLocked(source, path, userID); q != nil {
+		copyQ := *q
+		return &copyQ, nil
+	}
+	return nil, fmt.Errorf("quota not found")
+}
+
+func findFolderQuotaLocked(source, path string, userID uint64) *quota.FolderQuota {
 	for _, id := range folderQuotasBySource[source] {
 		q := folderQuotasByID[id]
 		if q != nil && normalizeQuotaPath(q.Path) == path && q.UserID == userID {
-			copyQ := *q
-			return &copyQ, nil
+			return q
 		}
 	}
-	return nil, fmt.Errorf("quota not found")
+	return nil
 }
 
 // ListFolderQuotasForSource returns folder quotas for a source.
@@ -210,13 +217,13 @@ func CreateFolderQuota(source, path string, userID uint64, limitBytes int64, met
 	quotasMux.Lock()
 	defer quotasMux.Unlock()
 
+	if findFolderQuotaLocked(source, path, userID) != nil {
+		return nil, fmt.Errorf("a quota already exists for this folder and owner")
+	}
 	if err := sqlDb.SaveFolderQuota(&q); err != nil {
 		return nil, err
 	}
 	storeFolderQuota(q)
-	if err := ensureQuotaCounterMem(q.ID); err != nil {
-		return nil, err
-	}
 	copyQ := q
 	return &copyQ, nil
 }
@@ -226,18 +233,21 @@ func UpdateFolderQuota(id string, limitBytes int64, meter string, userIDPatch *u
 	quotasMux.Lock()
 	defer quotasMux.Unlock()
 
-	q, ok := folderQuotasByID[id]
+	current, ok := folderQuotasByID[id]
 	if !ok {
 		return nil, fmt.Errorf("quota not found")
 	}
+	q := *current
 	if limitBytes > 0 {
 		q.LimitBytes = limitBytes
 	}
-	if userIDPatch != nil {
+	if userIDPatch != nil && q.UserID != *userIDPatch {
+		if findFolderQuotaLocked(q.Source, normalizeQuotaPath(q.Path), *userIDPatch) != nil {
+			return nil, fmt.Errorf("a quota already exists for this folder and owner")
+		}
 		q.UserID = *userIDPatch
 	}
-	meter = strings.TrimSpace(meter)
-	if meter != "" {
+	if meter = strings.TrimSpace(meter); meter != "" {
 		sourceName := sourceNameForPath(q.Source)
 		if sourceName != "" {
 			if err := quota.ValidateConfiguredMeter(sourceName, meter); err != nil {
@@ -246,11 +256,11 @@ func UpdateFolderQuota(id string, limitBytes int64, meter string, userIDPatch *u
 		}
 		q.Meter = meter
 	}
-	if err := sqlDb.SaveFolderQuota(q); err != nil {
+	if err := sqlDb.SaveFolderQuota(&q); err != nil {
 		return nil, err
 	}
-	copyQ := *q
-	return &copyQ, nil
+	*current = q
+	return &q, nil
 }
 
 func sourceNameForPath(sourcePath string) string {
@@ -493,7 +503,6 @@ func folderSizeLookupKeyForQuota(path string) string {
 }
 
 func normalizeQuotaPath(path string) string {
-	path = strings.TrimSpace(path)
 	path = strings.TrimSuffix(path, "/")
 	if path == "" {
 		return "/"
@@ -550,7 +559,28 @@ func ReserveQuota(sessionID string, checks []QuotaReserveCheck) error {
 	defer quotasMux.Unlock()
 
 	plans := make([]reserveApplyPlan, 0, len(checks))
-	for _, chk := range checks {
+	for i, chk := range checks {
+		if chk.Kind == "folder" {
+			current := folderQuotasByID[chk.QuotaID]
+			if current == nil {
+				continue
+			}
+			// Another upload can commit after the initial check is built.
+			// Refresh shared usage and any limit edits under the reservation lock.
+			sourceName := sourceNameForPath(current.Source)
+			chk.LimitBytes = current.LimitBytes
+			chk.Meter = quota.EffectiveMeter(configuredFolderMeter(*current), sourceName, current.Path)
+			chk.UsedBytes = 0
+			if chk.Meter == quota.MeterAccounted {
+				if counter := quotaCounters[chk.QuotaID]; counter != nil {
+					chk.UsedBytes = counter.UsedBytes
+				}
+			} else {
+				used, _ := indexFolderUsage(sourceName, current.Path)
+				chk.UsedBytes = used + pendingIndexDelta[chk.QuotaID]
+			}
+			checks[i] = chk
+		}
 		if chk.LimitBytes <= 0 || chk.DeltaBytes <= 0 {
 			continue
 		}

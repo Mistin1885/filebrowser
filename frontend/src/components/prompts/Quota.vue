@@ -1,15 +1,18 @@
 <template>
   <div class="card-content quota-prompt-content">
+    <p v-if="spaceName" class="quota-source">{{ spaceName }}</p>
+    <p class="quota-path">{{ actualPath ? `${source}:${actualPath}` : targetPath }}</p>
+    <p v-if="!actualPath" class="quota-source">{{ source }}</p>
+    <p v-if="props.username" class="quota-source">{{ props.username }}</p>
     <QuotaFolderBar
       class="quota-usage-bar"
       :source="source"
-      :path="displayPath"
+      :path="actualPath || targetPath"
       :enabled="enabled"
       :limit-bytes="limitBytes"
       :snapshot="snapshot"
     />
-    <p class="quota-path">{{ displayPath }}</p>
-    <p class="quota-source">{{ source }}</p>
+    <p v-if="loadError" role="alert">{{ loadError }}</p>
 
     <div class="settings-items">
       <ActivityViewerButton :href="activityViewerHref" />
@@ -57,6 +60,7 @@
       class="button button--flat button--red"
       :aria-label="t('general.remove')"
       :title="t('general.remove')"
+      :disabled="busy"
       @click="removeQuota"
     >
       {{ t("general.remove") }}
@@ -64,7 +68,7 @@
     <button
       type="button"
       class="button button--flat button--blue"
-      :disabled="!dirty"
+      :disabled="!dirty || loading || busy || Boolean(loadError)"
       :aria-label="t('general.save')"
       :title="t('general.save')"
       @click="save"
@@ -85,6 +89,7 @@ import QuotaFolderBar from "@/components/prompts/QuotaFolderBar.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
 import QuotaCustomLimitInput from "@/components/settings/QuotaCustomLimitInput.vue";
 import { activityViewerPresets } from "@/utils/activityViewerLink.js";
+import { eventBus } from "@/store/eventBus.ts";
 import { notify } from "@/notify/index.ts";
 import { bytesFromCustomAmount, customAmountFromBytes } from "@/utils/quotaUnits.js";
 import type { FileListItem, FolderQuota, QuotaMeter, QuotaSnapshot, QuotaUnit } from "@/store/types.ts";
@@ -102,6 +107,10 @@ const props = withDefaults(
     item: Pick<FileListItem, "path">;
     source: string;
     path?: string;
+    policySpace?: string;
+    username?: string;
+    actualPath?: string;
+    spaceName?: string;
   }>(),
   {
     promptId: null,
@@ -112,13 +121,19 @@ const props = withDefaults(
 const { t } = useI18n();
 
 const enabled = ref(false);
+const loading = ref(true);
+const busy = ref(false);
+const loadError = ref("");
+const actualPath = ref(props.actualPath);
+const policySpace = ref(props.policySpace);
+const spaceName = ref(props.spaceName);
 const customAmount = ref(10);
 const customUnit = ref<QuotaUnit>("gb");
 const meter = ref<QuotaMeter>("index_size");
 const quotaExists = ref(false);
 const snapshot = ref<QuotaSnapshot>({});
 // Limit and meter as loaded, to tell whether there is something to save
-const saved = ref<QuotaBody | null>(null);
+const saved = ref<(QuotaBody & { inputBytes: number }) | null>(null);
 
 const indexingDisabled = computed(() => Boolean(state.sources.info?.[props.source]?.indexingDisabled));
 const meterOptions = computed(() => {
@@ -134,17 +149,18 @@ const meterOptions = computed(() => {
 const measurementHelp = computed(() =>
   meter.value === "accounted" ? t("quotas.meterAccountedHint") : t("quotas.meterIndexHint")
 );
-const displayPath = computed(() => props.path || props.item.path || "/");
+const targetPath = computed(() => props.path || props.item.path || "/");
 const limitBytes = computed(() => {
   if (!enabled.value) return 0;
-  return bytesFromCustomAmount(customAmount.value, customUnit.value);
+  const inputBytes = bytesFromCustomAmount(customAmount.value, customUnit.value);
+  return inputBytes === saved.value?.inputBytes ? saved.value.limitBytes : inputBytes;
 });
 const dirty = computed(() => {
   if (!enabled.value) return quotaExists.value;
   if (!saved.value) return true;
   return limitBytes.value !== saved.value.limitBytes || meter.value !== saved.value.meter;
 });
-const activityViewerHref = computed(() => activityViewerPresets.quotas(props.source, displayPath.value));
+const activityViewerHref = computed(() => activityViewerPresets.quotas(props.source, actualPath.value || targetPath.value));
 
 onMounted(async () => {
   if (indexingDisabled.value) {
@@ -177,8 +193,11 @@ function applySnapshot(data?: QuotaSnapshot) {
 
 async function load() {
   try {
-    const data = firstQuota((await quotasApi.get(props.source, displayPath.value)) as QuotaResponse);
+    const data = firstQuota((await quotasApi.get(props.source, targetPath.value, props.username, policySpace.value)) as QuotaResponse);
     if (!data) return;
+    policySpace.value = data.policySpace || props.policySpace;
+    actualPath.value = data.actualPath || props.actualPath;
+    spaceName.value = data.spaceName || props.spaceName;
     applySnapshot(data);
     if ((data.limitBytes || 0) > 0) {
       quotaExists.value = true;
@@ -188,10 +207,16 @@ async function load() {
         meter.value = "accounted";
       }
       syncLimitFromBytes(data.limitBytes);
-      saved.value = { limitBytes: bytesFromCustomAmount(customAmount.value, customUnit.value), meter: meter.value };
+      saved.value = {
+        limitBytes: data.limitBytes,
+        meter: meter.value,
+        inputBytes: bytesFromCustomAmount(customAmount.value, customUnit.value),
+      };
     }
-  } catch {
-    // no quota yet
+  } catch (err) {
+    loadError.value = errorMessage(err);
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -202,11 +227,14 @@ function syncLimitFromBytes(bytes: number) {
 }
 
 async function save() {
+  if (busy.value || loading.value || loadError.value) return;
+  busy.value = true;
   try {
     if (!enabled.value) {
       if (quotaExists.value) {
-        await quotasApi.remove(props.source, displayPath.value);
+        await quotasApi.remove(props.source, targetPath.value, props.username, policySpace.value);
       }
+      eventBus.emit("workspacePoliciesChanged");
       notify.showSuccess(t("general.saved"));
       close();
       return;
@@ -216,32 +244,40 @@ async function save() {
       meter: indexingDisabled.value ? "accounted" : meter.value,
     };
     if (quotaExists.value) {
-      const updated = await quotasApi.update(props.source, displayPath.value, body);
+      const updated = await quotasApi.update(props.source, targetPath.value, body, props.username, policySpace.value);
       applySnapshot(firstQuota(updated as QuotaResponse));
     } else {
       const created = await quotasApi.create({
         source: props.source,
-        path: displayPath.value,
+        path: targetPath.value,
+        username: props.username,
         ...body,
-      });
+      }, policySpace.value);
       quotaExists.value = true;
       applySnapshot(firstQuota(created as QuotaResponse));
     }
+    eventBus.emit("workspacePoliciesChanged");
     notify.showSuccess(t("general.saved"));
     close();
   } catch (err) {
     notify.showError(errorMessage(err));
+  } finally {
+    busy.value = false;
   }
 }
 
 async function removeQuota() {
-  if (!quotaExists.value) return;
+  if (!quotaExists.value || busy.value) return;
+  busy.value = true;
   try {
-    await quotasApi.remove(props.source, displayPath.value);
+    await quotasApi.remove(props.source, targetPath.value, props.username, policySpace.value);
+    eventBus.emit("workspacePoliciesChanged");
     notify.showSuccess(t("general.removed"));
     close();
   } catch (err) {
     notify.showError(errorMessage(err));
+  } finally {
+    busy.value = false;
   }
 }
 </script>
@@ -254,6 +290,7 @@ async function removeQuota() {
 
 .quota-path {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .quota-source {

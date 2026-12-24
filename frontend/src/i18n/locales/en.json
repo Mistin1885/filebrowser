@@ -1375,6 +1375,17 @@
     "editorHelp": "Upload, edit and organize files."
   },
   "usage": {
+    "policies": "Quotas and access rules",
+    "storageQuota": "Storage quota",
+    "setQuota": "Set quota",
+    "editAccessRules": "Edit access rules",
+    "noFolderQuota": "No quota set here",
+    "noFolderAccessRules": "No rules set here",
+    "inheritedPolicy": "Parent path · read-only",
+    "sharedQuota": "Shared across space users",
+    "unknownQuotaOwner": "Owner unavailable",
+    "denyAllPolicy": "Deny everyone",
+    "policyRoleHelp": "Folder access rules apply within existing space membership and role permissions.",
     "title": "Storage usage",
     "description": "Review storage by user and Team Space, then explore the folders and files behind the numbers.",
     "refresh": "Recalculate",

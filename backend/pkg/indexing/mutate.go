@@ -372,7 +372,6 @@ func (idx *Index) GetFolderSize(path string) (uint64, bool) {
 // folderSizeLookupKey maps a quota/listing index path to the folderSizes map key
 // (trailing slash for non-root directories; root stays "/").
 func folderSizeLookupKey(path string) string {
-	path = strings.TrimSpace(path)
 	path = strings.TrimSuffix(path, "/")
 	if path == "" {
 		return "/"

@@ -1375,6 +1375,17 @@
     "editorHelp": "上傳、編輯與整理檔案。"
   },
   "usage": {
+    "policies": "儲存配額與存取規則",
+    "storageQuota": "儲存配額",
+    "setQuota": "設定配額",
+    "editAccessRules": "編輯存取規則",
+    "noFolderQuota": "此路徑未設定配額",
+    "noFolderAccessRules": "此路徑未設定規則",
+    "inheritedPolicy": "上層路徑・唯讀",
+    "sharedQuota": "空間使用者共用",
+    "unknownQuotaOwner": "配額所屬帳號已不存在",
+    "denyAllPolicy": "拒絕所有人",
+    "policyRoleHelp": "資料夾存取規則依空間成員資格及角色權限套用。",
     "title": "使用量管理",
     "description": "查看每位使用者與 Team Space 的儲存用量，逐層找出佔用空間的資料夾與檔案。",
     "refresh": "重新計算",

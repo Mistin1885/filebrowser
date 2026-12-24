@@ -39,6 +39,31 @@ func parseAccessQueryPathOrBadRequest(path string) (utils.IndexPath, int, error)
 	return parsed, 0, nil
 }
 
+func workspaceAccessPath(r *http.Request, actor *Context, source, path string) (utils.IndexPath, int, error) {
+	scope, status, err := resolveWorkspacePolicyScope(r, actor.User, source)
+	if err != nil {
+		return utils.IndexPath{}, status, err
+	}
+	actual, status, err := scope.indexPath(path)
+	if err != nil {
+		return utils.IndexPath{}, status, err
+	}
+	return parseAccessQueryPathOrBadRequest(actual)
+}
+
+func filterWorkspaceAccessRules(scope *workspacePolicyScope, rules map[string]access.FrontendAccessRule) map[string]access.FrontendAccessRule {
+	if scope == nil {
+		return rules
+	}
+	selected := make(map[string]access.FrontendAccessRule)
+	for path, rule := range rules {
+		if policyContains(scope.root, path) {
+			selected[path] = rule
+		}
+	}
+	return selected
+}
+
 // accessGetHandler lists all access rules or retrieves a specific rule.
 // @Summary List access rules
 // @Description Lists access rules. Can be filtered by source, path, user, or group. Can also be grouped by user or group.
@@ -59,6 +84,14 @@ func accessGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	user := r.URL.Query().Get("user")
 	group := r.URL.Query().Get("group")
 
+	scope, status, err := resolveWorkspacePolicyScope(r, d.User, sourceName)
+	if err != nil {
+		return status, err
+	}
+	if sourceName == "" && state.WorkspacesEnabled() {
+		return http.StatusBadRequest, fmt.Errorf("source parameter is required")
+	}
+
 	var sourcePath string
 	if sourceName != "" {
 		index := indexing.GetIndex(sourceName)
@@ -71,11 +104,11 @@ func accessGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	// Return rules based on input parameters
 	if user != "" {
 		rules := state.GetRulesForUser(sourcePath, user)
-		return RenderJSON(w, r, rules)
+		return RenderJSON(w, r, filterWorkspaceAccessRules(scope, rules))
 	}
 	if group != "" {
 		rules := state.GetRulesForGroup(sourcePath, group)
-		return RenderJSON(w, r, rules)
+		return RenderJSON(w, r, filterWorkspaceAccessRules(scope, rules))
 	}
 
 	if sourceName == "" {
@@ -85,12 +118,19 @@ func accessGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	}
 
 	if indexPath != "" {
-		parsedPath, status, err := parseAccessQueryPathOrBadRequest(indexPath)
+		actual, status, err := scope.indexPath(indexPath)
+		if err != nil {
+			return status, err
+		}
+		parsedPath, status, err := parseAccessQueryPathOrBadRequest(actual)
 		if err != nil {
 			return status, err
 		}
 		rule, _ := state.GetFrontendRules(sourcePath, parsedPath)
-		return RenderJSON(w, r, rule)
+		return RenderJSON(w, r, struct {
+			access.FrontendAccessRule
+			workspacePolicyPath
+		}{rule, scope.metadata(actual)})
 	}
 
 	// List all rules for the source by default
@@ -99,7 +139,7 @@ func accessGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		logger.Errorf("failed to retrieve access rules: %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("failed to retrieve access rules: %w", err)
 	}
-	return RenderJSON(w, r, all)
+	return RenderJSON(w, r, filterWorkspaceAccessRules(scope, all))
 }
 
 // accessPostHandler adds or updates an access rule.
@@ -135,7 +175,7 @@ func accessPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	if indexPath == "" || body.RuleCategory == "" || (body.RuleCategory != "all" && body.Value == "") {
 		return http.StatusBadRequest, fmt.Errorf("path, ruleCategory, and value are required, unless ruleCategory is 'all'")
 	}
-	parsedPath, status, err := parseAccessQueryPathOrBadRequest(indexPath)
+	parsedPath, status, err := workspaceAccessPath(r, d, sourceName, indexPath)
 	if err != nil {
 		return status, err
 	}
@@ -216,7 +256,7 @@ func accessDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	if indexPath == "" || ruleCategory == "" || (ruleCategory != "all" && value == "") {
 		return http.StatusBadRequest, fmt.Errorf("path, ruleCategory, and value are required, unless ruleCategory is 'all'")
 	}
-	parsedPath, status, err := parseAccessQueryPathOrBadRequest(indexPath)
+	parsedPath, status, err := workspaceAccessPath(r, d, sourceName, indexPath)
 	if err != nil {
 		return status, err
 	}
@@ -540,11 +580,11 @@ func accessPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 		return http.StatusBadRequest, fmt.Errorf("source not found: %s", body.Source)
 	}
 
-	oldPath, status, err := parseAccessQueryPathOrBadRequest(body.OldPath)
+	oldPath, status, err := workspaceAccessPath(r, d, body.Source, body.OldPath)
 	if err != nil {
 		return status, err
 	}
-	newPath, status, err := parseAccessQueryPathOrBadRequest(body.NewPath)
+	newPath, status, err := workspaceAccessPath(r, d, body.Source, body.NewPath)
 	if err != nil {
 		return status, err
 	}

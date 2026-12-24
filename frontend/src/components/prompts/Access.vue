@@ -7,7 +7,7 @@
       <div v-if="!pathExists && baseEntries.length > 0 && !isEditingPath" class="warning-banner">
         <i class="material-symbols-outlined">warning</i>
         <span>{{ t("messages.pathNotFoundMessage") }}</span>
-        <button type="button" class="button button--flat button--blue" @click="startPathReassignment">
+        <button v-if="!resolvedSpace" type="button" class="button button--flat button--blue" @click="startPathReassignment">
           {{ t("messages.reassignPath") }}
         </button>
       </div>
@@ -21,76 +21,83 @@
         ></FileList>
       </div>
       <div v-else>
-      <PathPickerButton
-        v-if="!embedded"
-        class="path-picker"
-        v-model:path="currentPath"
-        v-model:source="currentSource"
-        aria-label="access-path"
-        :show-files="true"
-        :show-folders="true"
-        :placeholder="t('sidebar.chooseSource')"
-        @navigate="onPathPickerNavigate"
-      />
-      <div v-if="!embedded" class="settings-items">
-        <ActivityViewerButton class="item" :href="activityViewerHref" />
-      </div>
-      <!-- Default behavior banner -->
-      <div class="card item">
-        <div class="card-content banner-content">
-          <i class="material-symbols-outlined">{{ sourceDenyDefault ? 'do_not_disturb_on' : 'check_circle' }}</i>
-          {{ t("access.defaultBehavior", { suffix: ":" }) }} {{ sourceDenyDefault ? t("access.deny") : t("access.allow")
-          }}
-          <HelpTooltipIcon :text="t('access.defaultBehaviorDescription')" />
+        <PathPickerButton
+          v-if="!embedded && !resolvedSpace"
+          class="path-picker"
+          v-model:path="currentPath"
+          v-model:source="currentSource"
+          aria-label="access-path"
+          :show-files="true"
+          :show-folders="true"
+          :placeholder="t('sidebar.chooseSource')"
+          @navigate="onPathPickerNavigate"
+        />
+        <div v-if="!embedded" class="settings-items">
+          <ActivityViewerButton class="item" :href="activityViewerHref" />
         </div>
-      </div>
-      <div class="form-flex-group">
-        <ExpandDropdown
-          v-model="addType"
-          class="flat-right form-compact access-type"
-          :options="addTypeOptions"
-          :aria-label="t('access.userGroup')"
-        />
-        <ExpandDropdown
-          v-if="addType !== 'all'"
-          v-model="addListType"
-          class="flat-right flat-left form-compact form-grow access-list"
-          :options="addListTypeOptions"
-          :aria-label="t('access.allowDeny')"
-        />
-        <EntityPickerButton
-          v-if="addType !== 'all'"
-          :kind="addType"
-          multiple
-          compact
-          :icon="addType === 'group' ? 'group_add' : 'person_add'"
-          class="flat-left form-compact"
-          :exclude="existingNames"
-          @selected="addEntries"
-        />
-        <button v-else type="button" class="button form-button flat-left form-compact" @click="addEntries([])">
-          <i class="material-symbols-outlined">add</i>
-        </button>
-      </div>
-      <!-- Cascade Delete Toggle -->
-      <div v-if="entries.length > 0" class="cascade-toggle-section settings-items">
-        <ToggleSwitch class="item" v-model="cascadeDelete"
-          :name="t('access.cascadeDelete')"
-          :description="t('access.cascadeDeleteDescription')" />
-      </div>
-      <SettingsTable
-        v-if="entries.length > 0"
-        :columns="columns"
-        :items="tableRows"
-        :aria-label="t('general.access')"
-      >
-        <template #cell-edit="{ row }">
-          <button type="button" @click="deleteAccess(row.entry)" class="action" :aria-label="t('general.delete')"
-            :title="t('general.delete')">
-            <i class="material-symbols">delete</i>
-          </button>
+        <div v-if="rule.actualPath || actualPath" class="policy-location">
+          <span>{{ rule.spaceName || spaceName }}</span>
+          <strong>{{ currentSource }}:{{ rule.actualPath || actualPath }}</strong>
+        </div>
+        <p v-if="loadError" role="alert">{{ loadError }}</p>
+        <template v-else>
+          <!-- Default behavior banner -->
+          <div class="card item">
+            <div class="card-content banner-content">
+              <i class="material-symbols-outlined">{{ sourceDenyDefault ? 'do_not_disturb_on' : 'check_circle' }}</i>
+              {{ t("access.defaultBehavior", { suffix: ":" }) }} {{ sourceDenyDefault ? t("access.deny") : t("access.allow")
+              }}
+              <HelpTooltipIcon :text="t('access.defaultBehaviorDescription')" />
+            </div>
+          </div>
+          <div class="form-flex-group">
+            <ExpandDropdown
+              v-model="addType"
+              class="flat-right form-compact access-type"
+              :options="addTypeOptions"
+              :aria-label="t('access.userGroup')"
+            />
+            <ExpandDropdown
+              v-if="addType !== 'all'"
+              v-model="addListType"
+              class="flat-right flat-left form-compact form-grow access-list"
+              :options="addListTypeOptions"
+              :aria-label="t('access.allowDeny')"
+            />
+            <EntityPickerButton
+              v-if="addType !== 'all'"
+              :kind="addType"
+              multiple
+              compact
+              :icon="addType === 'group' ? 'group_add' : 'person_add'"
+              class="flat-left form-compact"
+              :exclude="existingNames"
+              @selected="addEntries"
+            />
+            <button v-else type="button" class="button form-button flat-left form-compact" @click="addEntries([])">
+              <i class="material-symbols-outlined">add</i>
+            </button>
+          </div>
+          <!-- Cascade Delete Toggle -->
+          <div v-if="entries.length > 0" class="cascade-toggle-section settings-items">
+            <ToggleSwitch class="item" v-model="cascadeDelete"
+              :name="t('access.cascadeDelete')"
+              :description="t('access.cascadeDeleteDescription')" />
+          </div>
+          <SettingsTable
+            v-if="entries.length > 0"
+            :columns="columns"
+            :items="tableRows"
+            :aria-label="t('general.access')"
+          >
+            <template #cell-edit="{ row }">
+              <button type="button" @click="deleteAccess(row.entry)" class="action" :aria-label="t('general.delete')"
+                :title="t('general.delete')">
+                <i class="material-symbols">delete</i>
+              </button>
+            </template>
+          </SettingsTable>
         </template>
-      </SettingsTable>
       </div>
     </template>
   </div>
@@ -163,6 +170,9 @@ const props = withDefaults(
     sourceName: string;
     path?: string;
     embedded?: boolean;
+    policySpace?: string;
+    actualPath?: string;
+    spaceName?: string;
   }>(),
   {
     promptId: null,
@@ -184,6 +194,8 @@ function emptyRule(): AccessRule {
 }
 
 const loading = ref(false);
+const loadError = ref("");
+const resolvedSpace = ref(props.policySpace);
 const isEditingPath = ref(false);
 const isReassigningPath = ref(false);
 const tempPath = ref(props.path);
@@ -269,7 +281,7 @@ const tableRows = computed(() =>
     entry,
   }))
 );
-const activityViewerHref = computed(() => activityViewerPresets.access(currentSource.value, currentPath.value));
+const activityViewerHref = computed(() => activityViewerPresets.access(currentSource.value, rule.value.actualPath || props.actualPath || currentPath.value));
 
 onMounted(fetchRule);
 
@@ -305,7 +317,7 @@ async function confirmPathChange() {
   if (isReassigningPath.value) {
     // Reassigning path - call API to update
     try {
-      await accessApi.updatePath(currentSource.value, originalPath.value, tempPath.value);
+      await accessApi.updatePath(currentSource.value, originalPath.value, tempPath.value, resolvedSpace.value);
       notify.showSuccessToast(t("messages.pathReassigned"));
       originalPath.value = tempPath.value;
       currentPath.value = tempPath.value;
@@ -342,12 +354,15 @@ function startPathReassignment() {
 
 async function fetchRule() {
   loading.value = true;
+  loadError.value = "";
   try {
-    const response: AccessRule = await accessApi.get(currentSource.value, currentPath.value);
+    const response: AccessRule = await accessApi.get(currentSource.value, currentPath.value, resolvedSpace.value);
     // Handle new API response structure - now sourceDenyDefault is part of the rule
+    resolvedSpace.value = response.policySpace || props.policySpace;
     rule.value = response;
-  } catch {
+  } catch (err) {
     rule.value = emptyRule();
+    loadError.value = err instanceof Error ? err.message : t("prompts.operationFailed");
   } finally {
     loading.value = false;
   }
@@ -410,7 +425,7 @@ function addEntries(names: string[]) {
 
 /** Applies staged deletes then adds; keeps unapplied ops on failure. */
 async function saveChanges() {
-  if (saving.value) return;
+  if (saving.value || loadError.value || loading.value) return;
   saving.value = true;
   let failed = false;
   try {
@@ -420,7 +435,7 @@ async function saveChanges() {
         ruleCategory: op.ruleCategory,
         value: op.value,
         cascade: op.cascade
-      });
+      }, resolvedSpace.value);
       pendingDeletes.value.splice(pendingDeletes.value.indexOf(op), 1);
     }
     for (const op of pendingAdds.value.slice()) {
@@ -428,7 +443,7 @@ async function saveChanges() {
         allow: op.allow,
         ruleCategory: op.ruleCategory,
         value: op.value
-      });
+      }, resolvedSpace.value);
       pendingAdds.value.splice(pendingAdds.value.indexOf(op), 1);
     }
   } catch (e) {
@@ -455,6 +470,13 @@ function cancelChanges() {
 </script>
 
 <style scoped>
+.policy-location {
+  display: grid;
+  gap: .25rem;
+  margin-bottom: .75rem;
+  overflow-wrap: anywhere;
+}
+
 .form-flex-group {
   margin-top: 1em;
 }

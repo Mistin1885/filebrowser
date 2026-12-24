@@ -6,10 +6,11 @@ import { fetchJSON, fetchURL } from "./utils.ts";
  * @param {string} source
  * @param {string} [path]
  * @param {string} [username]
+ * @param {string} [space]
  */
-export async function get(source, path, username) {
+export async function get(source, path, username, space) {
   try {
-    const params = { source };
+    const params = { source, space };
     if (path) params.path = path;
     if (username) params.username = username;
     return await fetchJSON(getApiPath("quotas", params));
@@ -23,10 +24,11 @@ export async function get(source, path, username) {
 
 /**
  * @param {Record<string, any>} body
+ * @param {string} [space]
  */
-export async function create(body) {
+export async function create(body, space) {
   try {
-    return await fetchJSON(getApiPath("quotas"), {
+    return await fetchJSON(getApiPath("quotas", { space }), {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -41,10 +43,11 @@ export async function create(body) {
  * @param {string} path
  * @param {Record<string, any>} body
  * @param {string} [username]
+ * @param {string} [space]
  */
-export async function update(source, path, body, username) {
+export async function update(source, path, body, username, space) {
   try {
-    const params = { source, path };
+    const params = { source, path, space };
     if (username) params.username = username;
     const payload = { source, path, ...body };
     return await fetchJSON(getApiPath("quotas", params), {
@@ -61,10 +64,11 @@ export async function update(source, path, body, username) {
  * @param {string} source
  * @param {string} path
  * @param {string} [username]
+ * @param {string} [space]
  */
-export async function remove(source, path, username) {
+export async function remove(source, path, username, space) {
   try {
-    const params = { source, path };
+    const params = { source, path, space };
     if (username) params.username = username;
     await fetchURL(getApiPath("quotas", params), { method: "DELETE" });
   } catch (/** @type {any} */ err) {

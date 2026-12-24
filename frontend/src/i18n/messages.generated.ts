@@ -1270,6 +1270,17 @@ export interface MessageParams {
   "workspaces.roleGuide": never;
   "workspaces.viewerHelp": never;
   "workspaces.editorHelp": never;
+  "usage.policies": never;
+  "usage.storageQuota": never;
+  "usage.setQuota": never;
+  "usage.editAccessRules": never;
+  "usage.noFolderQuota": never;
+  "usage.noFolderAccessRules": never;
+  "usage.inheritedPolicy": never;
+  "usage.sharedQuota": never;
+  "usage.unknownQuotaOwner": never;
+  "usage.denyAllPolicy": never;
+  "usage.policyRoleHelp": never;
   "usage.title": never;
   "usage.description": never;
   "usage.refresh": never;

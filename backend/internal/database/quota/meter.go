@@ -79,7 +79,6 @@ func ValidateConfiguredMeter(sourceName, meter string) error {
 }
 
 func normalizeMeterPath(path string) string {
-	path = strings.TrimSpace(path)
 	path = strings.TrimSuffix(path, "/")
 	if path == "" {
 		return "/"

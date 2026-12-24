@@ -53,10 +53,10 @@ func workspaceUsageHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		return RenderJSON(w, r, map[string]bool{"running": true})
 	}
 	status := service.Status()
-	if status.Snapshot == nil {
-		return RenderJSON(w, r, map[string]interface{}{"ready": false, "running": status.Running, "failed": status.Failed})
-	}
 	snap := status.Snapshot
+	if snap == nil {
+		snap = &workspaces.UsageSnapshot{}
+	}
 	q := r.URL.Query()
 	kind := q.Get("kind")
 	if kind == "" {
@@ -122,7 +122,10 @@ func workspaceUsageHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	if pending && !status.Failed && !status.Running {
 		service.Refresh()
 	}
-	response := map[string]interface{}{"ready": true, "at": snap.At, "running": status.Running || (pending && !status.Failed), "failed": status.Failed, "incomplete": snap.Incomplete, "totals": totals, "diskTotal": snap.DiskTotal, "diskFree": snap.DiskFree, "diskKnown": snap.DiskKnown}
+	response := map[string]interface{}{"ready": true, "running": status.Running || (pending && !status.Failed), "failed": status.Failed, "incomplete": snap.Incomplete, "totals": totals, "diskTotal": snap.DiskTotal, "diskFree": snap.DiskFree, "diskKnown": snap.DiskKnown}
+	if !snap.At.IsZero() {
+		response["at"] = snap.At
+	}
 	if id := q.Get("space"); id != "" {
 		selected := catalog[id]
 		if selected == nil {
@@ -136,6 +139,7 @@ func workspaceUsageHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 			return http.StatusBadRequest, fmt.Errorf("invalid usage area")
 		}
 		response["spaceName"] = selected.Name
+		response["spaceOrphan"] = selected.Orphan
 		rows = []usageRow{}
 		if selected.Files == nil {
 			response["spacePending"] = true

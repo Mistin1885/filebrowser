@@ -6,6 +6,7 @@ import { getApiPath } from '@/utils/url.js';
 export const workspaceNavigation = reactive({spaces: []});
 export const workspaceApi = {
   usage: (params) => fetchJSON(getApiPath("workspaces/usage",params)),
+  policies: (space, signal) => fetchJSON(getApiPath("workspaces/policies", { space }), { signal }),
   capacity: (signal) => fetchJSON(getApiPath("workspaces/capacity"), { signal }),
   refreshUsage: () => fetchJSON(getApiPath("workspaces/usage"),{method:"POST"}),
   list: async () => { const data=await fetchJSON(getApiPath('workspaces')); workspaceNavigation.spaces=data.spaces || []; return data; },

@@ -66,7 +66,13 @@ export interface QuotaSnapshot {
   measurementStatus?: "ready" | "accounted_fallback";
 }
 
-export interface FolderQuota extends QuotaSnapshot {
+interface WorkspacePolicyPath {
+  policySpace?: string;
+  actualPath?: string;
+  spaceName?: string;
+}
+
+export interface FolderQuota extends QuotaSnapshot, WorkspacePolicyPath {
   source: string;
   path: string;
   limitBytes: number;
@@ -81,7 +87,7 @@ export interface AccessRuleSet {
 }
 
 /** from backend access.FrontendAccessRule */
-export interface AccessRule {
+export interface AccessRule extends WorkspacePolicyPath {
   denyAll?: boolean;
   deny: AccessRuleSet;
   allow: AccessRuleSet;

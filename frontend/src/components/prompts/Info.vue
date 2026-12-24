@@ -77,6 +77,10 @@
         </div>
       </div>
       <div v-else-if="activeTab === 'quota'" class="info-section">
+        <div v-if="quotaActualPath" class="info-item">
+          <strong>{{ t('general.path') }}</strong>
+          <span class="break-word">{{ source }}:{{ quotaActualPath }}</span>
+        </div>
         <div class="settings-items">
           <SettingsButton
             class="info-manage-link"
@@ -198,6 +202,7 @@ const selectedHashAlgo = ref<HashAlgo>("md5");
 const hashResult = ref("");
 const generatingHash = ref(false);
 const quotaSnapshot = ref<QuotaSnapshot>({});
+const quotaActualPath = ref("");
 const quotaExists = ref(false);
 const quotaLoaded = ref(false);
 const quotaFailed = ref(false);
@@ -361,11 +366,13 @@ async function toggleSubtitle(track: SubtitleTrack) {
 async function loadQuota() {
   quotaFailed.value = false;
   quotaLoaded.value = false;
+  quotaActualPath.value = "";
   try {
     const raw = await quotasApi.get(source.value, filePath.value);
     const data = Array.isArray(raw) ? raw[0] : raw;
     if (!data) return;
     const { usedBytes, reservedBytes, measurementStatus, limitBytes } = data;
+    quotaActualPath.value = data.actualPath || "";
     quotaSnapshot.value = { usedBytes, reservedBytes, measurementStatus, limitBytes };
     quotaExists.value = (limitBytes || 0) > 0;
   } catch (err) {

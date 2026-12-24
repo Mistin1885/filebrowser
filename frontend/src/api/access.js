@@ -4,10 +4,11 @@ import { fetchJSON } from "./utils.ts"
 /**
  * @param {string} source
  * @param {string} path
+ * @param {string} [space]
  * @returns {Promise<any>}
  */
-export async function get(source, path) {
-  const apiPath = getApiPath('access', { source, path })
+export async function get(source, path, space) {
+  const apiPath = getApiPath('access', { source, path, space })
   return fetchJSON(apiPath)
 }
 /**
@@ -98,10 +99,11 @@ export async function deleteGroup(group) {
  * @param {string} source
  * @param {string} path
  * @param {object} body
+ * @param {string} [space]
  * @returns {Promise<any>}
  */
-export async function add(source, path, body) {
-  const apiPath = getApiPath('access', { source, path });
+export async function add(source, path, body, space) {
+  const apiPath = getApiPath('access', { source, path, space });
   return fetchJSON(apiPath, {
     method: 'POST',
     body: JSON.stringify(body),
@@ -112,12 +114,13 @@ export async function add(source, path, body) {
  * @param {string} source
  * @param {string} path
  * @param {{ allow: boolean; ruleCategory: string; value: string; cascade?: boolean; }} body
+ * @param {string} [space]
  * @returns {Promise<any>}
  */
-export async function del(source, path, body) {
+export async function del(source, path, body, space) {
   const ruleType = body.allow ? 'allow' : 'deny';
   const { ruleCategory, value, cascade } = body;
-  const params = { source, path, ruleType, ruleCategory, value };
+  const params = { source, path, ruleType, ruleCategory, value, space };
   if (cascade) {
     params.cascade = 'true';
   }
@@ -130,10 +133,11 @@ export async function del(source, path, body) {
  * @param {string} source
  * @param {string} oldPath
  * @param {string} newPath
+ * @param {string} [space]
  * @returns {Promise<any>}
  */
-export async function updatePath(source, oldPath, newPath) {
-  const apiPath = getApiPath('access', {});
+export async function updatePath(source, oldPath, newPath, space) {
+  const apiPath = getApiPath('access', { space });
   return fetchJSON(apiPath, {
     method: 'PATCH',
     body: JSON.stringify({ source, oldPath, newPath }),

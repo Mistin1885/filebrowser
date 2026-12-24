@@ -1,6 +1,7 @@
 package workspaces
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -253,6 +254,20 @@ func (w *usageWalker) walk(root *os.Root, name, relative string, depth int) *Usa
 }
 
 // UsageCatalog returns registered spaces even when they have no directory yet.
+// UsageSpace looks up a team from its canonical usage ID.
+func (s *Store) UsageSpace(space string) (*UsageSpace, error) {
+	id, ok := strings.CutPrefix(space, "teams/")
+	if !ok {
+		return nil, nil
+	}
+	group := &UsageSpace{ID: space, Kind: "teams"}
+	err := s.db.QueryRow("SELECT name, archived FROM workspace_groups WHERE id = ?", id).Scan(&group.Name, &group.Archived)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	return group, err
+}
+
 func (s *Store) UsageCatalog() (map[string]*UsageSpace, error) {
 	catalog := map[string]*UsageSpace{}
 	for _, kind := range []string{"personal", "teams"} {

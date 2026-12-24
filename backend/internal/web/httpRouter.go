@@ -27,6 +27,7 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 			}
 		}
 	}
+	api.HandleFunc("GET /workspaces/policies", withAdmin(workspacePoliciesHandler))
 	api.HandleFunc("GET /workspaces/usage", withUser(workspaceUsageHandler))
 	api.HandleFunc("POST /workspaces/usage", withUser(workspaceUsageHandler))
 	api.HandleFunc("GET /workspaces/capacity", withUser(workspaceCapacityHandler))

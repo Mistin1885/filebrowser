@@ -12,10 +12,12 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
-	"github.com/gtsteffaniak/go-logger/logger"
 )
 
 type folderQuotaResponse struct {
+	workspacePolicyPath
+	Username          string `json:"username,omitempty"`
+	UnavailableOwner  bool   `json:"unavailableOwner,omitempty"`
 	Source            string `json:"source"`
 	Path              string `json:"path"`
 	LimitBytes        int64  `json:"limitBytes"`
@@ -66,7 +68,7 @@ func quotaClientPathFromIndex(userScope, indexPath string) string {
 	if userScope == "" || userScope == "/" {
 		return indexPath
 	}
-	if strings.HasPrefix(indexPath, userScope) {
+	if policyContains(userScope, indexPath) {
 		rest := strings.TrimPrefix(indexPath, userScope)
 		if rest == "" {
 			return "/"
@@ -76,46 +78,89 @@ func quotaClientPathFromIndex(userScope, indexPath string) string {
 	return indexPath
 }
 
-func quotasGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	sourceName := r.URL.Query().Get("source")
-	path := r.URL.Query().Get("path")
-	if sourceName == "" {
-		return http.StatusBadRequest, fmt.Errorf("source is required")
-	}
-	sourceInfo, ok := settings.Config.Server.NameToSource[sourceName]
+type folderQuotaTarget struct {
+	sourcePath string
+	userScope  string
+	relative   string
+	actual     string
+	workspace  *workspacePolicyScope
+}
+
+func resolveFolderQuotaTarget(r *http.Request, actor *users.User, source, path string) (folderQuotaTarget, int, error) {
+	var target folderQuotaTarget
+	sourceInfo, ok := settings.Config.Server.NameToSource[source]
 	if !ok {
-		return http.StatusBadRequest, fmt.Errorf("invalid source")
+		return target, http.StatusBadRequest, fmt.Errorf("invalid source")
 	}
-	if path != "" {
-		clean, err := utils.SanitizePath(path)
-		if err != nil {
-			return http.StatusBadRequest, err
-		}
-		path = clean
-	}
-	userscope, err := d.User.GetScopeForSourceName(sourceName)
+	target.sourcePath = sourceInfo.Path
+	scope, status, err := resolveWorkspacePolicyScope(r, actor, source)
 	if err != nil {
-		return http.StatusForbidden, err
+		return target, status, err
 	}
-	fullPath := utils.JoinScopedIndexPath(userscope, path)
-	logger.Debugf("quota GET: source=%s queryPath=%q userScope=%q fullIndexPath=%q", sourceName, path, userscope, fullPath)
+	target.workspace = scope
+	if scope != nil {
+		target.userScope = scope.root
+		target.actual, status, err = scope.indexPath(path)
+		if err != nil {
+			return target, status, err
+		}
+		if path != "" {
+			target.relative = quotaClientPathFromIndex(scope.root, target.actual)
+		}
+		return target, 0, nil
+	}
+	target.userScope, err = actor.GetScopeForSourceName(source)
+	if err != nil {
+		return target, http.StatusForbidden, err
+	}
 	if path != "" {
-		userID, err := resolveFolderQuotaUserID(r.URL.Query().Get("username"), d.User)
+		target.relative, err = utils.SanitizePath(path)
+		if err != nil {
+			return target, http.StatusBadRequest, err
+		}
+		target.actual = utils.JoinScopedIndexPath(target.userScope, target.relative)
+	}
+	return target, 0, nil
+}
+
+func (target folderQuotaTarget) response(q quota.FolderQuota, source string) folderQuotaResponse {
+	relative := target.relative
+	if relative == "" {
+		relative = quotaClientPathFromIndex(target.userScope, q.Path)
+	}
+	result := folderQuotaToResponse(q, source, relative)
+	result.workspacePolicyPath = target.workspace.metadata(q.Path)
+	return result
+}
+
+func quotasGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	query := r.URL.Query()
+	source := query.Get("source")
+	target, status, err := resolveFolderQuotaTarget(r, d.User, source, query.Get("path"))
+	if err != nil {
+		return status, err
+	}
+	if target.relative != "" {
+		userID, err := resolveFolderQuotaUserID(query.Get("username"), d.User)
 		if err != nil {
 			return ErrToStatus(err), err
 		}
-		q, err := state.GetFolderQuotaByPathAndUser(sourceInfo.Path, fullPath, userID)
+		q, err := state.GetFolderQuotaByPathAndUser(target.sourcePath, target.actual, userID)
 		if err != nil {
-			preview := state.FolderQuotaUsagePreview(sourceName, fullPath)
-			return RenderJSON(w, r, []folderQuotaResponse{folderUsagePreviewResponse(sourceName, path, preview)})
+			preview := state.FolderQuotaUsagePreview(source, target.actual)
+			result := folderUsagePreviewResponse(source, target.relative, preview)
+			result.workspacePolicyPath = target.workspace.metadata(target.actual)
+			return RenderJSON(w, r, []folderQuotaResponse{result})
 		}
-		return RenderJSON(w, r, []folderQuotaResponse{folderQuotaToResponse(*q, sourceName, path)})
+		return RenderJSON(w, r, []folderQuotaResponse{target.response(*q, source)})
 	}
-	rows := state.ListFolderQuotasForSource(sourceInfo.Path)
+	rows := state.ListFolderQuotasForSource(target.sourcePath)
 	out := make([]folderQuotaResponse, 0, len(rows))
 	for _, q := range rows {
-		displayPath := quotaClientPathFromIndex(userscope, q.Path)
-		out = append(out, folderQuotaToResponse(q, sourceName, displayPath))
+		if target.workspace != nil && !policyContains(target.workspace.root, q.Path) {
+			continue
+		}
+		out = append(out, target.response(q, source))
 	}
 	return RenderJSON(w, r, out)
 }
@@ -125,29 +170,28 @@ func quotasPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	if err := decodeJSON(r, &body); err != nil {
 		return http.StatusBadRequest, err
 	}
-	sourceInfo, ok := settings.Config.Server.NameToSource[body.Source]
-	if !ok {
-		return http.StatusBadRequest, fmt.Errorf("invalid source")
+	if body.Path == "" {
+		return http.StatusBadRequest, fmt.Errorf("path is required")
 	}
-	clean, err := utils.SanitizePath(body.Path)
+	target, status, err := resolveFolderQuotaTarget(r, d.User, body.Source, body.Path)
 	if err != nil {
-		return http.StatusBadRequest, err
+		return status, err
 	}
 	userID, err := resolveFolderQuotaUserID(body.Username, d.User)
 	if err != nil {
 		return ErrToStatus(err), err
 	}
-	userscope, err := d.User.GetScopeForSourceName(body.Source)
-	if err != nil {
-		return http.StatusForbidden, err
+	if target.workspace != nil {
+		if err = target.workspace.validateQuota(target.sourcePath, target.actual, strings.TrimSpace(body.Meter)); err != nil {
+			return http.StatusBadRequest, err
+		}
 	}
-	fullPath := utils.JoinScopedIndexPath(userscope, clean)
-	q, err := state.CreateFolderQuota(sourceInfo.Path, fullPath, userID, body.LimitBytes, body.Meter)
+	q, err := state.CreateFolderQuota(target.sourcePath, target.actual, userID, body.LimitBytes, body.Meter)
 	if err != nil {
 		return http.StatusBadRequest, err
 	}
-	activity.RecordQuotaCreate(r, toActor(d), body.Source, clean, activity.QuotaFolderCreateChanges(*q))
-	return RenderJSON(w, r, []folderQuotaResponse{folderQuotaToResponse(*q, body.Source, clean)})
+	activity.RecordQuotaCreate(r, toActor(d), body.Source, target.actual, activity.QuotaFolderCreateChanges(*q))
+	return RenderJSON(w, r, []folderQuotaResponse{target.response(*q, body.Source)})
 }
 
 func quotasPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
@@ -158,85 +202,75 @@ func quotasPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	if body.Source == "" || body.Path == "" {
 		return http.StatusBadRequest, fmt.Errorf("source and path are required")
 	}
-	sourceInfo, ok := settings.Config.Server.NameToSource[body.Source]
-	if !ok {
-		return http.StatusBadRequest, fmt.Errorf("invalid source")
-	}
-	clean, err := utils.SanitizePath(body.Path)
+	target, status, err := resolveFolderQuotaTarget(r, d.User, body.Source, body.Path)
 	if err != nil {
-		return http.StatusBadRequest, err
+		return status, err
 	}
 	lookupUserID, err := resolveFolderQuotaUserID(r.URL.Query().Get("username"), d.User)
 	if err != nil {
 		return ErrToStatus(err), err
 	}
-	userscope, err := d.User.GetScopeForSourceName(body.Source)
-	if err != nil {
-		return http.StatusForbidden, err
-	}
-	fullPath := utils.JoinScopedIndexPath(userscope, clean)
-	before, err := state.GetFolderQuotaByPathAndUser(sourceInfo.Path, fullPath, lookupUserID)
+	before, err := state.GetFolderQuotaByPathAndUser(target.sourcePath, target.actual, lookupUserID)
 	if err != nil {
 		return http.StatusNotFound, err
 	}
 	var limitBytes int64
 	if body.LimitBytes != nil {
 		limitBytes = *body.LimitBytes
+		if limitBytes <= 0 {
+			return http.StatusBadRequest, fmt.Errorf("limit must be positive")
+		}
 	}
 	var meter string
 	if body.Meter != nil {
-		meter = *body.Meter
+		meter = strings.TrimSpace(*body.Meter)
+	}
+	if target.workspace != nil && meter != "" && meter != before.Meter {
+		if err = target.workspace.validateQuota(target.sourcePath, target.actual, meter); err != nil {
+			return http.StatusBadRequest, err
+		}
 	}
 	var userIDPatch *uint64
 	if body.Username != nil {
-		uid, uerr := resolveFolderQuotaUserID(*body.Username, d.User)
-		if uerr != nil {
-			return ErrToStatus(uerr), uerr
+		uid, err := resolveFolderQuotaUserID(*body.Username, d.User)
+		if err != nil {
+			return ErrToStatus(err), err
 		}
 		userIDPatch = &uid
 	}
 	q, err := state.UpdateFolderQuota(before.ID, limitBytes, meter, userIDPatch)
 	if err != nil {
-		return http.StatusNotFound, err
+		return http.StatusBadRequest, err
 	}
 	changes := activity.QuotaFolderUpdateChanges(*before, *q)
 	if len(changes) > 0 {
-		activity.RecordQuotaUpdate(r, toActor(d), body.Source, clean, changes)
+		activity.RecordQuotaUpdate(r, toActor(d), body.Source, target.actual, changes)
 	}
-	return RenderJSON(w, r, []folderQuotaResponse{folderQuotaToResponse(*q, body.Source, clean)})
+	return RenderJSON(w, r, []folderQuotaResponse{target.response(*q, body.Source)})
 }
 
 func quotasDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	sourceName := r.URL.Query().Get("source")
-	path := r.URL.Query().Get("path")
-	if sourceName == "" || path == "" {
+	query := r.URL.Query()
+	source, path := query.Get("source"), query.Get("path")
+	if source == "" || path == "" {
 		return http.StatusBadRequest, fmt.Errorf("source and path are required")
 	}
-	sourceInfo, ok := settings.Config.Server.NameToSource[sourceName]
-	if !ok {
-		return http.StatusBadRequest, fmt.Errorf("invalid source")
-	}
-	clean, err := utils.SanitizePath(path)
+	target, status, err := resolveFolderQuotaTarget(r, d.User, source, path)
 	if err != nil {
-		return http.StatusBadRequest, err
+		return status, err
 	}
-	userID, err := resolveFolderQuotaUserID(r.URL.Query().Get("username"), d.User)
+	userID, err := resolveFolderQuotaUserID(query.Get("username"), d.User)
 	if err != nil {
 		return ErrToStatus(err), err
 	}
-	userscope, err := d.User.GetScopeForSourceName(sourceName)
-	if err != nil {
-		return http.StatusForbidden, err
-	}
-	fullPath := utils.JoinScopedIndexPath(userscope, clean)
-	before, err := state.GetFolderQuotaByPathAndUser(sourceInfo.Path, fullPath, userID)
+	before, err := state.GetFolderQuotaByPathAndUser(target.sourcePath, target.actual, userID)
 	if err != nil {
 		return http.StatusNotFound, err
 	}
 	if err := state.DeleteFolderQuota(before.ID); err != nil {
 		return http.StatusNotFound, err
 	}
-	activity.RecordQuotaDelete(r, toActor(d), sourceName, clean, activity.QuotaFolderDeleteChanges(*before))
+	activity.RecordQuotaDelete(r, toActor(d), source, target.actual, activity.QuotaFolderDeleteChanges(*before))
 	return http.StatusNoContent, nil
 }
 
