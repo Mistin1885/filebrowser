@@ -2,8 +2,6 @@
   <div class="filebrowser-layout" :class="{
     'sidebar-overlay': floatingSidebar,
     'sidebar-docked': dockedSidebar,
-    'sidebar-rail': sidebarRail,
-    'mobile-layout': isMobile,
     'listing-search': showSearch,
   }" :style="{ '--workspace-usage-offset': showWorkspaceCapacity ? `${workspaceUsageHeight}px` : '0px' }" @dragover.prevent @drop.prevent>
     <transition name="overlay-fade">
@@ -126,7 +124,6 @@ export default {
     },
     isMobile: () => getters.isMobile(),
     dockedSidebar: () => getters.isSidebarVisible() && getters.isStickySidebar(),
-    sidebarRail: () => getters.canToggleSidebar() && (getters.isMobile() || !getters.isSidebarVisible()),
     spaceForEditorStatusBar() {
       if (getters.currentView() === 'editor') {
         const height = getters.isMobile() ? '3em' : '2.5em';
@@ -315,22 +312,12 @@ export default {
 }
 
 .filebrowser-layout {
-  --nav-control-space: 3.25em;
-  --listing-area-top: var(--header-height);
-  --content-top: calc(var(--listing-area-top) + var(--workspace-usage-offset));
+  --content-top: calc(var(--header-height) + var(--workspace-usage-offset));
   --content-left: var(--safe-area-left);
 }
 
 .filebrowser-layout.sidebar-docked {
   --content-left: var(--sidebar-width);
-}
-
-.filebrowser-layout.sidebar-rail:not(.mobile-layout) {
-  --content-left: calc(var(--safe-area-left) + var(--nav-control-space));
-}
-
-.filebrowser-layout.sidebar-rail.mobile-layout {
-  --listing-area-top: calc(var(--header-height) + var(--nav-control-space));
 }
 
 @media (width <= 768px) {

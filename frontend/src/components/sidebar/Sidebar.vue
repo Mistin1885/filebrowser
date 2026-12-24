@@ -1,17 +1,4 @@
 <template>
-  <button
-    v-if="canToggle && !behindOverlay"
-    type="button"
-    class="sidebar-panel-toggle"
-    :class="{ 'sidebar-panel-toggle--open': active }"
-    :aria-label="toggleLabel"
-    :title="toggleLabel"
-    :aria-expanded="active"
-    aria-controls="sidebar"
-    @click="mutations.toggleSidebarPanel()"
-  >
-    <i class="material-symbols" aria-hidden="true">{{ active ? "chevron_left" : "chevron_right" }}</i>
-  </button>
   <nav
     id="sidebar"
     :class="{ active: active, 'behind-overlay': behindOverlay, 'scrollable': isSettings }"
@@ -103,10 +90,6 @@ export default {
     isMobile: () => getters.isMobile(),
     active: () => getters.isSidebarVisible(),
     canToggle: () => getters.canToggleSidebar(),
-    mutations: () => mutations,
-    toggleLabel() {
-      return this.$t(this.active ? "sidebar.collapseNavigation" : "sidebar.expandNavigation");
-    },
     behindOverlay: () => state.isSearchActive || (state.prompts && state.prompts.length > 0),
     sidebarWidth: () => getters.sidebarWidth(),
     isResizing: () => state.sidebar.isResizing,
@@ -204,8 +187,6 @@ export default {
   /* `translate` slides on the compositor; animating `left`/`width` re-lays out every frame. */
   transition: translate 0.22s cubic-bezier(0.2, 0, 0, 1), z-index 0s linear 0.11s;
   top: var(--header-height);
-  padding-top: var(--nav-control-space);
-  padding-bottom: 1em;
   background-color: var(--panel-bg);
   backdrop-filter: var(--panel-blur);
   will-change: translate;
@@ -258,32 +239,6 @@ body.sidebar-resizing :is(#main, #status-bar, #shelf, #workspace-usage-shelf, .p
 
 #sidebar .action > * {
   vertical-align: middle;
-}
-
-.sidebar-panel-toggle {
-  position: fixed;
-  z-index: 6;
-  inset-block-start: calc(var(--header-height) + .5em);
-  left: calc(var(--safe-area-left) + .65em);
-  display: grid;
-  place-items: center;
-  inline-size: 2.25em;
-  block-size: 2.25em;
-  padding: 0;
-  border: 1px solid var(--divider);
-  border-radius: var(--borderRadius);
-  color: var(--textPrimary);
-  background: var(--surfacePrimary);
-  cursor: pointer;
-}
-
-.sidebar-panel-toggle--open {
-  left: calc(var(--sidebar-width) - var(--nav-control-space));
-}
-
-.sidebar-panel-toggle:hover,
-.sidebar-panel-toggle:focus-visible {
-  background: var(--surfaceSecondary);
 }
 
 .release-banner {

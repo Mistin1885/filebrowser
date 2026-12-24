@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
 }
 
 #workspace-usage-shelf {
-  top: var(--listing-area-top);
+  top: var(--header-height);
   height: auto;
   z-index: 2;
 }

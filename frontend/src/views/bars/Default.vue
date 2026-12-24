@@ -1,12 +1,26 @@
 <template>
-  <header v-if="!isOnlyOffice" class="flexbar" :class="{ 'has-search': showSearch }" :inert="overlayShown">
-    <action
-      v-if="showCloseButton"
-      class="nav-toggle-button button"
-      icon="close"
-      :label="$t('general.close')"
-      @action="multiAction"
-    />
+  <header v-if="!isOnlyOffice" class="flexbar" :class="{ 'has-search': showSearch, 'has-sidebar-toggle': showSidebarToggle }" :inert="overlayShown">
+    <div v-if="showSidebarToggle || showCloseButton" class="header-start">
+      <button
+        v-if="showSidebarToggle"
+        type="button"
+        class="sidebar-panel-toggle"
+        :aria-label="sidebarToggleLabel"
+        :title="sidebarToggleLabel"
+        :aria-expanded="sidebarExpanded"
+        aria-controls="sidebar"
+        @click="toggleSidebar"
+      >
+        <i class="material-symbols" aria-hidden="true">{{ sidebarExpanded ? "chevron_left" : "chevron_right" }}</i>
+      </button>
+      <action
+        v-if="showCloseButton"
+        class="nav-toggle-button button"
+        icon="close"
+        :label="$t('general.close')"
+        @action="multiAction"
+      />
+    </div>
     <div class="search-bar-container"
          v-if="showSearch && !isSearchActive" @click="openSearch" >
       <i class="material-symbols">search</i>
@@ -100,6 +114,13 @@ export default {
     canShowFileActions() {
       return getters.isPreviewView() && !this.isSidebarFloating;
     },
+    showSidebarToggle() {
+      return getters.canToggleSidebar() && !this.overlayShown;
+    },
+    sidebarExpanded: () => getters.isSidebarVisible(),
+    sidebarToggleLabel() {
+      return this.$t(this.sidebarExpanded ? "sidebar.collapseNavigation" : "sidebar.expandNavigation");
+    },
     showCloseButton() {
       return !this.disableNavButtons && (getters.isSettings() || getters.isPreviewView() || getters.currentView() === "editor");
     },
@@ -138,6 +159,9 @@ export default {
     },
   },
   methods: {
+    toggleSidebar() {
+      mutations.toggleSidebarPanel();
+    },
     openSearch() {
       if (!state.isSearchActive) {
         mutations.closeHovers();
@@ -292,6 +316,33 @@ header.has-search {
   grid-template-columns: minmax(0, 1fr) min(32rem, 40%) minmax(0, 1fr);
 }
 
+.header-start {
+  grid-column: 1;
+  justify-self: start;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: inherit;
+}
+
+.sidebar-panel-toggle {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25em;
+  block-size: 2.25em;
+  padding: 0;
+  border: 1px solid var(--divider);
+  border-radius: var(--borderRadius);
+  color: var(--textPrimary);
+  background: var(--surfacePrimary);
+  cursor: pointer;
+}
+
+.sidebar-panel-toggle:hover,
+.sidebar-panel-toggle:focus-visible {
+  background: var(--surfaceSecondary);
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -349,20 +400,29 @@ header.has-search {
   header { gap: .25em; }
 
   header.has-search {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: 2.5em 2.5em;
     align-content: center;
   }
 
+  .has-search .header-start {
+    grid-area: 2 / 1;
+  }
+
   .has-search .header-actions {
-    grid-area: 1 / 1;
+    grid-area: 1 / 1 / 2 / -1;
   }
 
   .search-bar-container {
-    grid-area: 2 / 1;
+    grid-area: 2 / 1 / 3 / -1;
     justify-self: center;
     width: min(100% - 1em, 28rem);
     height: 2.5em;
+  }
+
+  .has-sidebar-toggle .search-bar-container {
+    grid-column: 2;
+    width: min(100%, 28rem);
   }
 }
 
