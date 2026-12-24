@@ -30,10 +30,6 @@
         class="material-symbols"
       >close</i>
     </div>
-    <div v-if="showPwaInstall" class="button release-banner">
-      <a @click="installPwa">{{ $t("pwa.install") }}</a>
-      <i @click="dismissPwaInstall" role="button" tabindex="0" aria-label="close-banner" class="material-symbols">close</i>
-    </div>
     <SidebarSettings v-if="isSettings"></SidebarSettings>
     <SidebarGeneral v-if="!isSettings"></SidebarGeneral>
     <!-- Resize Handle -->
@@ -49,7 +45,6 @@
 <script>
 import { globalVars } from "@/utils/constants.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import { installAvailable, promptInstall } from "@/utils/pwaInstall.js";
 import SidebarGeneral from "./General.vue";
 import SidebarSettings from "./Settings.vue";
 
@@ -67,7 +62,6 @@ export default {
       resizePendingWidth: 0,
       resizeFrame: 0,
       previousSidebarSize: null, // Remember the previous width when switching from desktop to mobile.
-      pwaInstallDismissed: localStorage.getItem("pwaInstallDismissed") === "true",
     };
   },
   mounted() {
@@ -123,9 +117,6 @@ export default {
         state.seenUpdate !== globalVars.updateAvailable &&
         !state.user.disableUpdateNotifications
       );
-    },
-    showPwaInstall() {
-      return installAvailable.value && !this.pwaInstallDismissed && !this.isSettings && !globalVars.disablePWAInstall;
     },
   },
   methods: {
@@ -194,16 +185,6 @@ export default {
     setSeenUpdate() {
       mutations.setSeenUpdate(globalVars.updateAvailable);
     },
-    async installPwa() {
-      const accepted = await promptInstall();
-      if (accepted) {
-        this.dismissPwaInstall();
-      }
-    },
-    dismissPwaInstall() {
-      this.pwaInstallDismissed = true;
-      localStorage.setItem("pwaInstallDismissed", "true");
-    },
   },
 };
 </script>
@@ -271,7 +252,7 @@ body.rtl .action {
   cursor: col-resize;
 }
 
-body.sidebar-resizing :is(#main, #status-bar, #shelf, .progress-line, .nav-button) {
+body.sidebar-resizing :is(#main, #status-bar, #shelf, #workspace-usage-shelf, .progress-line, .nav-button) {
   transition: none !important;
 }
 

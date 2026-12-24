@@ -8,7 +8,8 @@ import {
   getSidebarLinkDefaultsPolicy,
   getToolAccessDefaultsPolicy,
 } from "@/api/settings.js";
-import { detectLocale, setLocale } from "@/i18n/index.ts";
+import { setLocale } from "@/i18n/index.ts";
+import { defaultLocale } from "@/i18n/locales.ts";
 import { notify } from "@/notify/index.ts";
 import { url } from "@/utils/index.ts";
 import { normalizeDarkMode } from "@/utils/theme.js";
@@ -641,7 +642,7 @@ export const mutations = {
       }
       // Ensure locale exists and is valid
       if (!value.locale) {
-        value.locale = detectLocale();
+        value.locale = defaultLocale;
       }
       await setLocale(value.locale);
       state.user = value as UserObject;

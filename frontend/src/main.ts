@@ -6,11 +6,9 @@ import App from "./App.vue";
 import { router } from "./router/index.ts";
 
 import "./css/styles.css";
-import { initPwaInstall } from "@/utils/pwaInstall.js";
 import { defaultDarkMode, syncDocumentTheme, watchSystemTheme } from "@/utils/theme.js";
 import { initViewportLayoutListener } from "@/utils/viewport.js";
 
-initPwaInstall();
 initViewportLayoutListener();
 syncDocumentTheme(defaultDarkMode());
 // Live-update the theme when the OS switches appearance while in "auto" mode.

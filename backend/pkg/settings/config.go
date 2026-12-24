@@ -24,6 +24,7 @@ import (
 const (
 	defaultMinSearchLength     = 3
 	defaultFrontendDescription = "FileBrowser Quantum is a file manager for the web which can be used to manage files on your server"
+	defaultLocale              = "zhTW"
 )
 
 var Config Settings
@@ -1062,7 +1063,7 @@ func SetDefaults(generate bool) Settings {
 				DarkMode:    users.DarkModeDark,
 				ThemeColor:  "var(--blue)",
 				CustomTheme: "",
-				Locale:      "en",
+				Locale:      defaultLocale,
 			},
 			FileLoading: users.FileLoading{
 				MaxConcurrent:             10,

@@ -1,5 +1,5 @@
 import { markRaw, reactive } from 'vue';
-import { detectLocale } from "@/i18n/index.ts";
+import { defaultLocale } from "@/i18n/locales.ts";
 import { globalVars } from "@/utils/constants.ts";
 import { normalizeDarkMode, systemPrefersDark } from "@/utils/theme.js";
 import type { StoreState } from "./types.ts";
@@ -83,7 +83,7 @@ export const state: StoreState = reactive({
     stickySidebar: stickyStartup(),
     hideFilesInTree: false,
     deleteAfterArchive: true,
-    locale: detectLocale(), // Default to the locale from moment
+    locale: defaultLocale,
     viewMode: 'normal', // Default to mosaic view
     showHidden: false, // Default to false, assuming this is a boolean
     promptRightCloseButton: false, // to show the prompts close button on the right

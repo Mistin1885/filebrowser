@@ -14,9 +14,14 @@ func usageAllocation(info os.FileInfo) (int64, bool, string) {
 	}
 	return info.Size(), true, ""
 }
-func usageDisk(source string) (uint64, uint64, bool) {
+func usageDiskRoot(root *os.Root) (uint64, uint64, bool) {
+	dir, err := root.Open(".")
+	if err != nil {
+		return 0, 0, false
+	}
+	defer dir.Close()
 	var s syscall.Statfs_t
-	if syscall.Statfs(source, &s) != nil {
+	if syscall.Fstatfs(int(dir.Fd()), &s) != nil {
 		return 0, 0, false
 	}
 	return s.Blocks * uint64(s.Bsize), s.Bavail * uint64(s.Bsize), true

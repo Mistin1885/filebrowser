@@ -38,7 +38,7 @@ func (s *Storage) Save(set *Settings) error {
 	}
 
 	if set.UserDefaults.UI.Locale == "" {
-		set.UserDefaults.UI.Locale = "en"
+		set.UserDefaults.UI.Locale = defaultLocale
 	}
 
 	if set.UserDefaults.Listing.ViewMode == "" {

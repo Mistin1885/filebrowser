@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="{{ if .htmlVars.defaultDarkMode }}dark-mode{{ end }}">
+<html lang="zh-TW" class="{{ if .htmlVars.defaultDarkMode }}dark-mode{{ end }}">
 
 <head>
   <meta charset="utf-8">
@@ -26,20 +26,7 @@
   <link rel="preload" href="{{ .htmlVars.fontURL }}/material-symbols-core-filled.woff2" as="font" type="font/woff2" crossorigin>
   {{- end }}
 
-  <!-- Add to home screen for Android and modern mobile browsers -->
-  <link rel="manifest" href="{{ .htmlVars.manifestURL }}" crossorigin="use-credentials">
   <meta name="theme-color" content="{{ .htmlVars.color }}">
-  <meta name="mobile-web-app-capable" content="yes">
-
-  <!-- Add to home screen for Safari on iOS/iPadOS -->
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="assets">
-  <link rel="apple-touch-icon" sizes="180x180" href="{{ .htmlVars.appIcon }}">
-
-  <!-- Add to home screen for Windows -->
-  <meta name="msapplication-TileImage" content="{{ .htmlVars.winIcon }}">
-  <meta name="msapplication-TileColor" content="{{ .htmlVars.color }}">
 
   <meta name="description" content="{{ .htmlVars.description }}">
 
@@ -63,14 +50,6 @@
 
   <!-- Injected variables come from backend server (JSON block is not subject to script-src CSP) -->
   <script id="app-config" type="application/json">{{ .globalVars }}</script>
-  <script nonce="{{ .cspNonce }}">
-    window.__pwaDeferredPrompt = null;
-    window.addEventListener("beforeinstallprompt", function (event) {
-      event.preventDefault();
-      window.__pwaDeferredPrompt = event;
-      window.dispatchEvent(new Event("pwa-install-available"));
-    });
-  </script>
 
   <style>
     :root {
@@ -90,7 +69,7 @@
 
 <body>
   <div id="app"></div>
-  <span class="loader loader--medium" role="status" aria-live="polite" aria-label="Loading">
+  <span class="loader loader--medium" role="status" aria-live="polite" aria-label="載入中">
     <span class="loader__comet" aria-hidden="true"></span>
   </span>
 

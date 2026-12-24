@@ -5,7 +5,7 @@
     'sidebar-rail': sidebarRail,
     'mobile-layout': isMobile,
     'listing-search': showSearch,
-  }" @dragover.prevent @drop.prevent>
+  }" :style="{ '--workspace-usage-offset': showWorkspaceCapacity ? `${workspaceUsageHeight}px` : '0px' }" @dragover.prevent @drop.prevent>
     <transition name="overlay-fade">
       <div v-show="showOverlay" @contextmenu.prevent="resetItems" @click="resetItems" class="overlay" :class="{ 'overlay-menu': menuOnlyOpen }"></div>
     </transition>
@@ -15,13 +15,16 @@
     <div v-if="progress" class="progress">
       <div :style="{ width: `${progress}%` }"></div>
     </div>
-    <defaultBar></defaultBar>
+    <defaultBar />
     <sidebar v-if="!invalidShare"></sidebar>
     <Scrollbar id="main" :class="{
       'remove-padding-top': isOnlyOffice,
       scrollable: scrollable,
     }" :style="spaceForEditorStatusBar">
-      <shelf />
+      <shelf
+        :show-workspace-capacity="showWorkspaceCapacity"
+        @workspace-usage-resize="workspaceUsageHeight = $event"
+      />
       <router-view />
     </Scrollbar>
     <prompts></prompts>
@@ -80,6 +83,7 @@ export default {
       dragCounter: 0,
       width: window.innerWidth,
       itemWeight: 0,
+      workspaceUsageHeight: 0,
       toasts: [],
     };
   },
@@ -104,6 +108,9 @@ export default {
   computed: {
     showSearch() {
       return getters.isLoggedIn() && getters.currentView() === "listingView" && !getters.isShare();
+    },
+    showWorkspaceCapacity() {
+      return this.showSearch && !!state.user?.teamSpaces;
     },
     isOnlyOffice() {
       return ["onlyOfficeEditor", "wopiEditor"].includes(getters.currentView());
@@ -309,7 +316,8 @@ export default {
 
 .filebrowser-layout {
   --nav-control-space: 3.25em;
-  --content-top: var(--header-height);
+  --listing-area-top: var(--header-height);
+  --content-top: calc(var(--listing-area-top) + var(--workspace-usage-offset));
   --content-left: var(--safe-area-left);
 }
 
@@ -322,7 +330,7 @@ export default {
 }
 
 .filebrowser-layout.sidebar-rail.mobile-layout {
-  --content-top: calc(var(--header-height) + var(--nav-control-space));
+  --listing-area-top: calc(var(--header-height) + var(--nav-control-space));
 }
 
 @media (width <= 768px) {

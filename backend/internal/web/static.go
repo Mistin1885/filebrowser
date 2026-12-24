@@ -227,28 +227,10 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 	// Construct the full URL for the current request
 	fullURL := requestPageFullURL(r)
 
-	pwaIcon192 := staticURL + "/icons/pwa-icon-192.png"
-	pwaIcon256 := staticURL + "/icons/pwa-icon-256.png"
-	pwaIcon512 := staticURL + "/icons/pwa-icon-512.png"
-
 	// Dev CSS loads fonts from /fonts/; production CSS uses ../fonts/ under staticURL.
 	fontURL := staticURL + "/fonts"
 	if settings.Env.IsDevMode {
 		fontURL = "/fonts"
-	}
-
-	manifestURL := staticURL + "/site.webmanifest"
-	if shareHash != "" {
-		pwaStartURL := settings.Config.Http.BaseURL + "public/share/" + shareHash + "/"
-		query := url.Values{}
-		query.Set("start", pwaStartURL)
-		if title != settings.Config.Frontend.Name {
-			query.Set("name", title)
-		}
-		if description != settings.Config.Frontend.Description {
-			query.Set("description", description)
-		}
-		manifestURL = staticURL + "/site.webmanifest?" + query.Encode()
 	}
 
 	// only include constant values that don't change during a users session
@@ -266,17 +248,11 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"favicon":            favicon,
 		"loginIcon":          loginIcon,
 		"color":              defaultThemeColor,
-		"winIcon":            staticURL + "/icons/mstile-256x256.png",
-		"appIcon":            staticURL + "/icons/apple-touch-icon.png",
 		"description":        description,
 		"loadingSpinnersCSS": template.CSS(loadingSpinnersCSS),
 		"banner":             banner,
 		"image":              ogImage,
 		"url":                fullURL,
-		"pwaIcon192":         pwaIcon192,
-		"pwaIcon256":         pwaIcon256,
-		"pwaIcon512":         pwaIcon512,
-		"manifestURL":        manifestURL,
 		"devMode":            settings.Env.IsDevMode,
 	}
 

@@ -465,7 +465,7 @@ func TestGenerateConfigYaml_EdgeCases(t *testing.T) {
 				UserDefaults: UserDefaults{
 					UI: UserDefaultsUI{
 						DarkMode: users.DarkModeDark, // default value
-						Locale:   "en",          // default value
+						Locale:   defaultLocale,      // default value
 					},
 				},
 			},

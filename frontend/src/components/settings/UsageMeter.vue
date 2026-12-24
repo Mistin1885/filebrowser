@@ -1,6 +1,9 @@
 <template>
   <div class="usage-meter" :title="label">
-    <span class="usage-meter-value">{{ size(amount) }} ({{ percentLabel }})</span>
+    <div :class="{ 'usage-meter-heading': $slots.caption }">
+      <slot name="caption" />
+      <span class="usage-meter-value">{{ size(amount) }} ({{ percentLabel }})</span>
+    </div>
     <div class="usage-meter-track" role="progressbar" :aria-label="label" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="percent === null ? undefined : Math.min(100, percent)" :aria-valuetext="`${size(amount)} · ${percentLabel}`">
       <span :style="{width:Math.min(100, percent || 0)+'%', minWidth:percent > 0 ? '2px' : '0'}"></span>
     </div>
@@ -19,6 +22,7 @@ export default {
 </script>
 <style scoped>
 .usage-meter{min-width:0;font-variant-numeric:tabular-nums}
+.usage-meter-heading{display:flex;justify-content:space-between;align-items:baseline;gap:.5em}
 .usage-meter-value{display:block;white-space:nowrap;line-height:1.5}
 .usage-meter-track{height:.65em;margin-top:.4em;border-radius:1em;background:var(--surfaceSecondary);box-shadow:inset 0 0 0 1px var(--divider);overflow:hidden}
 .usage-meter-track>span{display:block;height:100%;background:var(--primaryColor);border-radius:inherit}

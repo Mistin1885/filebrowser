@@ -251,13 +251,9 @@ func (w *usageWalker) walk(root *os.Root, name, relative string, depth int) *Usa
 	}
 	return n
 }
-func (s *Store) scanUsage(source, trash string, limit int, timeout time.Duration) (*UsageSnapshot, error) {
-	sourceRoot, err := os.OpenRoot(source)
-	if err != nil {
-		return nil, err
-	}
-	sourceRoot.Close()
-	snap := &UsageSnapshot{At: time.Now().UTC(), Spaces: []*UsageSpace{}}
+
+// UsageCatalog returns registered spaces even when they have no directory yet.
+func (s *Store) UsageCatalog() (map[string]*UsageSpace, error) {
 	catalog := map[string]*UsageSpace{}
 	for _, kind := range []string{"personal", "teams"} {
 		query := `SELECT user_id,username,0 FROM users ORDER BY user_id`
@@ -282,6 +278,22 @@ func (s *Store) scanUsage(source, trash string, limit int, timeout time.Duration
 		if err != nil {
 			return nil, err
 		}
+	}
+	return catalog, nil
+}
+
+func (s *Store) scanUsage(source, trash string, limit int, timeout time.Duration) (*UsageSnapshot, error) {
+	sourceRoot, err := os.OpenRoot(source)
+	if err != nil {
+		return nil, err
+	}
+	defer sourceRoot.Close()
+	snap := &UsageSnapshot{At: time.Now().UTC(), Spaces: []*UsageSpace{}}
+	catalog, err := s.UsageCatalog()
+	if err != nil {
+		return nil, err
+	}
+	for _, kind := range []string{"personal", "teams"} {
 		// Discover orphan directories, including trash for deleted accounts/groups.
 		for _, base := range []string{source, trash} {
 			root, err := usageRoot(base, kind)
@@ -350,8 +362,18 @@ func (s *Store) scanUsage(source, trash string, limit int, timeout time.Duration
 		}
 		snap.Spaces = append(snap.Spaces, space)
 	}
-	snap.DiskTotal, snap.DiskFree, snap.DiskKnown = usageDisk(source)
+	snap.DiskTotal, snap.DiskFree, snap.DiskKnown = usageDiskRoot(sourceRoot)
 	return snap, nil
+}
+
+// SpaceDiskCapacity reports the volume serving an existing workspace root.
+func SpaceDiskCapacity(source, scope string) (total, free uint64, known bool) {
+	root, err := usageRoot(source, strings.TrimPrefix(scope, "/"))
+	if err != nil {
+		return 0, 0, false
+	}
+	defer root.Close()
+	return usageDiskRoot(root)
 }
 
 // Lookup only traverses the immutable metadata tree. It cannot access a host

@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { detectLocale } from "@/i18n/index.ts";
+import { defaultLocale } from "@/i18n/locales.ts";
 import { mutations } from "./mutations.ts";
 import { state } from "./state.ts";
 import { url } from "@/utils/index.ts";
@@ -254,10 +254,7 @@ export const getters = {
       return false
     }
     if (state.user.locale === undefined || state.user.locale === null) {
-      let savedLocale = localStorage.getItem('userLocale')
-      if (!savedLocale) {
-        savedLocale = detectLocale()
-      }
+      const savedLocale = localStorage.getItem('userLocale') || defaultLocale;
       void mutations.updateCurrentUser({ locale: savedLocale })
     }
     if (globalVars.noAuth) {
@@ -636,7 +633,7 @@ export const getters = {
     return {
       id: 0,
       username: "anonymous",
-      locale: detectLocale(),
+      locale: defaultLocale,
       sorting: {
         by: "name",
         asc: true

@@ -1,4 +1,7 @@
 <template>
+  <div v-if="showWorkspaceCapacity" id="workspace-usage-shelf" ref="workspaceUsageShelf">
+    <WorkspaceCapacity />
+  </div>
   <transition name="shelf-slide">
     <div
       v-show="!isHidden && showShelf"
@@ -19,15 +22,29 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import Breadcrumbs from "@/components/files/Breadcrumbs.vue";
 import ListingHeader from "@/components/files/ListingHeader.vue";
+import WorkspaceCapacity from "@/components/files/WorkspaceCapacity.vue";
 import DuplicateFinderActions from "@/components/tools/DuplicateFinderActions.vue";
 import { getters, state } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 
 const route = useRoute();
+defineProps<{ showWorkspaceCapacity?: boolean }>();
+const emit = defineEmits<{ workspaceUsageResize: [height: number] }>();
+const workspaceUsageShelf = useTemplateRef<HTMLElement>("workspaceUsageShelf");
+
+watch(workspaceUsageShelf, (shelf, _, onCleanup) => {
+  if (!shelf) {
+    emit("workspaceUsageResize", 0);
+    return;
+  }
+  const observer = new ResizeObserver(() => emit("workspaceUsageResize", shelf.getBoundingClientRect().height));
+  observer.observe(shelf, { box: "border-box" });
+  onCleanup(() => observer.disconnect());
+}, { flush: "post" });
 
 const isHidden = ref(false);
 const duplicateFinderSelectedCount = ref(0);
@@ -141,16 +158,30 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-#shelf {
-  overflow: hidden visible;
+#shelf,
+#workspace-usage-shelf {
   position: fixed;
   padding: 0.5em 0.75em 0;
-  z-index: 1000;
-  top: var(--content-top, var(--header-height));
   right: var(--safe-area-right);
   left: var(--content-left, var(--safe-area-left));
   transition: left 0.22s cubic-bezier(0.2, 0, 0, 1);
   box-sizing: border-box;
+}
+
+#workspace-usage-shelf {
+  top: var(--listing-area-top);
+  height: auto;
+  z-index: 2;
+}
+
+#workspace-usage-shelf:empty {
+  padding: 0;
+}
+
+#shelf {
+  overflow: hidden visible;
+  z-index: 1000;
+  top: var(--content-top, var(--header-height));
   height: auto;
   min-height: 0;
   pointer-events: auto;

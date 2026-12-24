@@ -1,11 +1,13 @@
 // To add a new language create ./locales/<file>.json and add a line here in alphabetical order
 
+export const defaultLocale = 'zhTW';
+
 export interface Locale {
   /** Name of the locale to display in UI */
   name: string;
   /** filename in ./locales without the extension */
   file: string;
-  /** BCP 47 tag matching navigator.language */
+  /** BCP 47 language tag */
   tag: string;
 }
 

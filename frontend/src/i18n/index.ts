@@ -1,7 +1,8 @@
 import { createI18n, useI18n as useVueI18n, type Composer } from 'vue-i18n';
 import { nextTick } from 'vue';
 import en from './locales/en.json' with { type: "json" };
-import { locales } from './locales.ts';
+import zhTW from './locales/zh-tw.json' with { type: "json" };
+import { defaultLocale, locales } from './locales.ts';
 import type { MessageParams, OptionalParam } from './messages.generated.ts';
 
 type MessageSchema = typeof en;
@@ -49,22 +50,9 @@ export function useI18n(): StrictComposer {
 }
 
 const tagOf = (id: string) => locales[id]?.tag ?? id;
-const idByTag = (tag: string) => Object.keys(locales).find((id) => tagOf(id) === tag);
 
 // Converts a locale id to its BCP 47 tag (for the html lang, moment, OnlyOffice)
 export const toStandardLocale = tagOf;
-
-export function detectLocale(): string {
-  const browserLocale = navigator.language.toLowerCase();
-  const prefix = browserLocale.split('-')[0] ?? '';
-  return (
-    idByTag(browserLocale) ??
-    idByTag(prefix) ??
-    // 'zh' -> zhCN, 'sv' -> svSE: the first regional variant
-    Object.keys(locales).find((id) => tagOf(id).startsWith(`${prefix}-`)) ??
-    'en'
-  );
-}
 
 // List of RTL languages
 export const rtlLanguages = ['he', 'ar'];
@@ -77,28 +65,24 @@ function setLanguage(locale: string) {
   document.querySelector('html')?.setAttribute('lang', toStandardLocale(locale));
 }
 
-// Create i18n instance with auto-generated messages from imported modules
+// The default locale is available for the first render, including the login page.
 const i18n = createI18n<MessageSchema, string, false>({
-  locale: 'en',
+  locale: defaultLocale,
   fallbackLocale: 'en',
   legacy: false,
-  messages: { en },
+  messages: { en, zhTW },
 });
 
-// Set English as initial language and update the html lang
-setLanguage('en');
+setLanguage(defaultLocale);
 
-// import.meta.glob is vite-specific
-// here we are preloading all json files as lazy chunks, except 'en.json' since this one will be always loaded.
 const localeModules = import.meta.glob<{ default: MessageSchema }>(
-  ['./locales/*.json', '!./locales/en.json'],
+  ['./locales/*.json', '!./locales/en.json', '!./locales/zh-tw.json'],
 );
 
 export async function setLocale(locale: string) {
   const file = locales[locale]?.file;
-  // If the locale doesn't exist in our list, fallback to English
   if (!file) {
-    setLanguage('en');
+    setLanguage(defaultLocale);
     return;
   }
   // If the locale is already loaded just switch to it
@@ -110,7 +94,7 @@ export async function setLocale(locale: string) {
   try {
     const loadMessages = localeModules[`./locales/${file}.json`];
     if (!loadMessages) {
-      setLanguage('en');
+      setLanguage(defaultLocale);
       return;
     }
     const messages = (await loadMessages()).default;
@@ -119,12 +103,9 @@ export async function setLocale(locale: string) {
     await nextTick();
   } catch (e) {
     console.error("Failed to set locale:", e);
-    setLanguage('en'); // Just in case that anything fails, fallback to english
+    setLanguage(defaultLocale);
   }
 }
-
-const detected = detectLocale();
-if (detected !== 'en') void setLocale(detected);
 
 // The default export exposes the strict `t()`: `i18n.global.t(key, params)`
 export default i18n as unknown as Omit<typeof i18n, 'global'> & {

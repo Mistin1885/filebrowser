@@ -1316,6 +1316,10 @@ export interface MessageParams {
   "usage.sort_name": never;
   "usage.sort_files": never;
   "usage.sourceDisk": never;
+  "usage.workspaceUsed": never;
+  "usage.sharedDisk": never;
+  "usage.uploadQuota": never;
+  "usage.pending": never;
   "usage.availablePercent": "percent";
   "usage.availableCapacity": never;
   "usage.availableSize": "size";
