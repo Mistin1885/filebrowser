@@ -2,7 +2,7 @@
   <div class="usage-meter" :title="label">
     <div :class="{ 'usage-meter-heading': $slots.caption }">
       <slot name="caption" />
-      <span class="usage-meter-value">{{ size(amount) }} ({{ percentLabel }})</span>
+      <span class="usage-meter-value">{{ showAmount ? `${size(amount)} (${percentLabel})` : percentLabel }}</span>
     </div>
     <div class="usage-meter-track" role="progressbar" :aria-label="label" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="percent === null ? undefined : Math.min(100, percent)" :aria-valuetext="`${size(amount)} · ${percentLabel}`">
       <span :style="{width:Math.min(100, percent || 0)+'%', minWidth:percent > 0 ? '2px' : '0'}"></span>
@@ -12,7 +12,7 @@
 <script>
 import { getHumanReadableFilesize } from '@/utils/filesizes.js';
 export default {
- props:{amount:{type:Number,default:0},total:{type:Number,default:null},label:{type:String,required:true}},
+ props:{amount:{type:Number,default:0},total:{type:Number,default:null},label:{type:String,required:true},showAmount:{type:Boolean,default:true}},
  computed:{
   percent(){return this.total>0 ? Math.max(0,this.amount/this.total*100) : this.total===0 && this.amount===0 ? 0 : null;},
   percentLabel(){return this.percent===null ? '—' : this.percent>0 && this.percent<0.1 ? '<0.1%' : `${Math.round(this.percent*10)/10}%`;},

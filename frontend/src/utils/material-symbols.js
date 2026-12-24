@@ -1,3 +1,6 @@
+import coreIcons from './icon-inventory-core.json';
+import fullIcons from './icon-inventory-full.json';
+
 /**
  * List of ~2000 commonly used Material Symbols.
  * Excludes: excessive resolution indicators (5k-10k, 2mp-24mp), detailed signal bars, and niche variants.
@@ -494,7 +497,14 @@ const materialSymbols = [
   'type_specimen', 'upcoming', 'verified', 'verified_user', 'wysiwyg',
 ];
 
-const getIconClass = () => 'material-symbols';
+const coreIconNames = new Set(coreIcons);
+const fullIconNames = new Set(fullIcons.names);
+
+function getIconClass(icon, outlined = false) {
+  const base = outlined ? 'material-symbols-outlined' : 'material-symbols';
+  if (!fullIconNames.has(icon)) return `${base} material-symbols-unavailable`;
+  return coreIconNames.has(icon) ? base : `${base} material-symbols-extra`;
+}
 
 export {
   getIconClass,

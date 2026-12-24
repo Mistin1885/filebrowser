@@ -1,21 +1,24 @@
-export function loadFullIcons() {
+async function loadIconFont(family, readyClass) {
   const root = document.documentElement;
-  if (root.classList.contains('icons-full')) {
-    return Promise.resolve();
-  }
+  if (root.classList.contains(readyClass)) return true;
+  if (!document.fonts?.load) return false;
 
-  if (!document.fonts?.load) {
-    return Promise.resolve();
+  try {
+    const faces = await document.fonts.load(`24px "${family}"`);
+    if (!faces.some(face => face.status === 'loaded')) return false;
+    root.classList.add(readyClass);
+    return true;
+  } catch {
+    return false;
   }
+}
 
-  // Use the @font-face rule in fonts.css — more reliable than the FontFace API in Firefox.
-  return document.fonts.load("24px 'Material Symbols Outlined'")
-    .then(() => {
-      root.classList.add('icons-full');
-    })
-    .catch(() => {
-      // Keep the core filled subset on failure instead of switching to an unloaded family.
-    });
+export function loadCoreIcons() {
+  return loadIconFont('Material Symbols Core', 'icons-core');
+}
+
+export function loadFullIcons() {
+  return loadIconFont('Material Symbols Outlined', 'icons-full');
 }
 
 export function scheduleFullIcons() {

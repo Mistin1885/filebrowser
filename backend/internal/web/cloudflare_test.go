@@ -137,6 +137,7 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 	mux.HandleFunc("GET /users", withUser(userGetHandler))
 	mux.HandleFunc("PUT /workspaces/manage", withUser(workspaceManagementHandler))
 	mux.HandleFunc("GET /workspaces/manage", withUser(workspaceManagementHandler))
+	mux.HandleFunc("PUT /workspaces/usage/personal-default", withAdmin(workspacePersonalDefaultQuotaHandler))
 	request := func(method, path, assertion string, cookie *http.Cookie, body string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -188,6 +189,7 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 		request("POST", "/github", raw, nil, "", 401)
 	}
 	request("POST", "/github", otherProvider, nil, "", 403)
+	request("PUT", "/workspaces/usage/personal-default", "", admin, `{"limitBytes":1048576}`, 200)
 	cloudSession := findSessionCookie(t, request("POST", "/github", github, nil, "", 200))
 	if !cloudSession.Secure || !cloudSession.HttpOnly {
 		t.Fatal("Cloudflare login did not issue a Secure, HttpOnly cookie")
@@ -203,6 +205,14 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 	stored, err := state.GetUserByUsername(account.Username)
 	if err != nil {
 		t.Fatal(err)
+	}
+	personalScope := fmt.Sprintf("/personal/%d", stored.ID)
+	personalQuota, err := state.GetFolderQuotaByPath(root, personalScope)
+	if err != nil || personalQuota.LimitBytes != 1048576 {
+		t.Fatalf("first GitHub login did not provision the My Files quota: %+v, %v", personalQuota, err)
+	}
+	if _, err := state.GetFolderQuotaByPath(root, fmt.Sprintf("/personal/%d", oldGitHub.ID)); err == nil {
+		t.Fatal("default quota was applied to an existing GitHub account")
 	}
 	if role, err := store.Role(common.ID, stored.ID); err != nil || role != workspaces.Editor {
 		t.Fatalf("first GitHub login did not grant Editor: %q, %v", role, err)
@@ -271,6 +281,9 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 	}
 	if _, err := store.Role(common.ID, stored.ID); !errors.Is(err, workspaces.ErrForbidden) {
 		t.Fatal("subsequent sign-in re-added a removed member")
+	}
+	if current, err := state.GetFolderQuotaByPath(root, personalScope); err != nil || current.ID != personalQuota.ID {
+		t.Fatal("subsequent GitHub sign-in replaced the per-user quota")
 	}
 
 	// An existing session can backfill the name from an Access identity with

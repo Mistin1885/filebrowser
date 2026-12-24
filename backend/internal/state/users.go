@@ -1,7 +1,6 @@
 package state
 
 import (
-	"database/sql"
 	"fmt"
 	"reflect"
 	"strings"
@@ -14,7 +13,6 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/toolaccess"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/usersidebar"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
-	"github.com/gtsteffaniak/filebrowser/backend/internal/workspaces"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
@@ -325,13 +323,7 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 		user.ID = nid
 	}
 
-	if WorkspacesEnabled() && user.LoginMethod == users.LoginMethodCloudflare && user.CloudflareIdentity != "" {
-		if err := sqlDb.CreateUserWithTx(user, func(tx *sql.Tx) error {
-			return workspaces.EnrollNewGitHubUser(tx, user.ID)
-		}); err != nil {
-			return err
-		}
-	} else if err := sqlDb.CreateUser(user); err != nil {
+	if err := persistNewUser(user); err != nil {
 		return err
 	}
 

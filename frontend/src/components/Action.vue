@@ -40,6 +40,8 @@
 </template>
 
 <script lang="ts">
+import { getIconClass } from "@/utils/material-symbols.js";
+
 const OUTLINED_ICONS = new Set([
   "table_rows_narrow",
   "content_copy",
@@ -50,7 +52,7 @@ const OUTLINED_ICONS = new Set([
 
 export function actionIconClass(icon: string, customIconClass?: string): string {
   if (customIconClass) return customIconClass;
-  return OUTLINED_ICONS.has(icon) ? "material-symbols-outlined" : "material-symbols";
+  return getIconClass(icon, OUTLINED_ICONS.has(icon));
 }
 </script>
 

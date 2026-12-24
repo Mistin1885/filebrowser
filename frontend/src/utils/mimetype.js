@@ -595,7 +595,7 @@ const DEFAULT_TYPE_INFO = {
 // Fallback for missing mimeTypes
 const EMPTY_MIME_TYPE_INFO = {
   classes: "material-symbols-outlined",
-  materialSymbol: "file",
+  materialSymbol: "draft",
   simpleType: "file",
 };
 

@@ -1328,8 +1328,13 @@ export interface MessageParams {
   "usage.sort_files": never;
   "usage.sourceDisk": never;
   "usage.workspaceUsed": never;
-  "usage.sharedDisk": never;
-  "usage.uploadQuota": never;
+  "usage.personalDefaultQuota": never;
+  "usage.personalDefaultQuotaHelp": never;
+  "usage.workspaceDiskTotal": "size";
+  "usage.workspaceQuotaLimit": "size";
+  "usage.workspaceQuotaRemaining": "size";
+  "usage.workspaceQuotaUnset": never;
+  "usage.workspaceUsagePending": never;
   "usage.pending": never;
   "usage.availablePercent": "percent";
   "usage.availableCapacity": never;

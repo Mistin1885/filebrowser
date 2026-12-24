@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/quota"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/workspaces"
 )
@@ -43,7 +44,7 @@ func workspaceUsageHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	if err != nil {
 		return http.StatusNotFound, err
 	}
-	source, _, err := workspaceSource()
+	source, _, err := state.WorkspaceSource()
 	if err != nil {
 		return http.StatusServiceUnavailable, err
 	}
@@ -210,17 +211,48 @@ func workspaceUsageHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	return RenderJSON(w, r, response)
 }
 
-type workspaceCapacityQuota struct {
-	LimitBytes int64 `json:"limitBytes"`
-	FreeBytes  int64 `json:"freeBytes"`
+func workspacePersonalDefaultQuotaHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	if !state.WorkspacesEnabled() {
+		return http.StatusNotFound, nil
+	}
+	if d.User == nil || !d.User.Permissions.Admin {
+		return http.StatusForbidden, workspaces.ErrForbidden
+	}
+	var limit int64
+	if r.Method == http.MethodPut {
+		var body struct {
+			LimitBytes *int64 `json:"limitBytes"`
+		}
+		if err := decodeJSON(r, &body); err != nil {
+			return http.StatusBadRequest, err
+		}
+		if body.LimitBytes == nil || *body.LimitBytes < 0 {
+			return http.StatusBadRequest, fmt.Errorf("limitBytes must be a non-negative integer")
+		}
+		limit = *body.LimitBytes
+		if limit > 0 {
+			if _, _, err := state.WorkspaceSource(); err != nil {
+				return http.StatusServiceUnavailable, err
+			}
+		}
+		if err := state.SavePersonalDefaultQuotaBytes(limit); err != nil {
+			return http.StatusInternalServerError, err
+		}
+	} else {
+		var err error
+		limit, err = state.PersonalDefaultQuotaBytes()
+		if err != nil {
+			return http.StatusInternalServerError, err
+		}
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	return RenderJSON(w, r, map[string]int64{"limitBytes": limit})
 }
 
 type workspaceCapacityResponse struct {
-	UsedBytes *int64                  `json:"usedBytes,omitempty"`
-	DiskTotal uint64                  `json:"diskTotal"`
-	DiskFree  uint64                  `json:"diskFree"`
-	DiskKnown bool                    `json:"diskKnown"`
-	Quota     *workspaceCapacityQuota `json:"quota,omitempty"`
+	UsedBytes  *int64  `json:"usedBytes,omitempty"`
+	LimitBytes *int64  `json:"limitBytes,omitempty"`
+	DiskTotal  *uint64 `json:"diskTotal,omitempty"`
 }
 
 func workspaceCapacityHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
@@ -234,37 +266,52 @@ func workspaceCapacityHandler(w http.ResponseWriter, r *http.Request, d *Context
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
-	source, name, err := workspaceSource()
+	source, name, err := state.WorkspaceSource()
 	if err != nil {
 		return http.StatusServiceUnavailable, err
 	}
 	if err = ensureWorkspaceRoot(source, scope); err != nil {
 		return http.StatusServiceUnavailable, errors.New("workspace storage is unavailable")
 	}
-	total, free, known := workspaces.SpaceDiskCapacity(source, scope)
-	response := workspaceCapacityResponse{DiskTotal: total, DiskFree: free, DiskKnown: known}
-	if used, ok := state.IndexedPathBytes(name, scope, true); ok {
-		response.UsedBytes = &used
-	} else if store, err := state.Workspaces(); err == nil {
-		if snapshot := store.StartUsage(source).Status().Snapshot; snapshot != nil {
-			for _, space := range snapshot.Spaces {
-				if space.ID == strings.TrimPrefix(scope, "/") && !space.Files.Incomplete {
-					response.UsedBytes = &space.Files.Allocated
-					break
-				}
-			}
+	response := workspaceCapacityResponse{}
+	// A space meter represents the shared policy at its root. Ancestor,
+	// subfolder and per-user quotas still apply independently to uploads.
+	if folderQuota, err := state.GetFolderQuotaByPath(source, scope); err == nil {
+		response.LimitBytes = &folderQuota.LimitBytes
+		if folderQuota.Meter == quota.MeterAccounted {
+			used, _ := state.GetQuotaCounterSnapshot(folderQuota.ID)
+			response.UsedBytes = &used
 		}
+	} else if total, known := workspaces.SpaceDiskTotal(source, scope); known {
+		response.DiskTotal = &total
 	}
-	for _, quota := range state.ApplicableFolderQuotas(source, scope, d.User.ID) {
-		snapshot := state.FolderQuotaSnapshot(quota, name)
-		remaining := snapshot.LimitBytes - snapshot.UsedBytes - snapshot.ReservedBytes
-		if remaining < 0 {
-			remaining = 0
-		}
-		if response.Quota == nil || remaining < response.Quota.FreeBytes || (remaining == response.Quota.FreeBytes && snapshot.LimitBytes < response.Quota.LimitBytes) {
-			response.Quota = &workspaceCapacityQuota{LimitBytes: snapshot.LimitBytes, FreeBytes: remaining}
-		}
+	if response.UsedBytes == nil {
+		response.UsedBytes = workspaceFileBytes(source, name, scope)
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	return RenderJSON(w, r, response)
+}
+
+// Use logical file lengths. Allocated blocks are a separate admin metric.
+func workspaceFileBytes(source, name, scope string) *int64 {
+	if quota.IndexingEnabled(name) {
+		if used, ok := state.IndexedPathBytes(name, scope, true); ok {
+			return &used
+		}
+	}
+	store, err := state.Workspaces()
+	if err != nil {
+		return nil
+	}
+	snapshot := store.StartUsage(source).Status().Snapshot
+	if snapshot == nil {
+		return nil
+	}
+	id := strings.TrimPrefix(scope, "/")
+	for _, space := range snapshot.Spaces {
+		if space.ID == id && space.Files != nil && !space.Files.Incomplete {
+			return &space.Files.Bytes
+		}
+	}
+	return nil
 }

@@ -84,46 +84,181 @@ func TestUsageShowsNewAndRenamedTeamSpacesBeforeNextScan(t *testing.T) {
 	}
 }
 
-func TestWorkspaceCapacityUsesOnlyAuthorizedScopeAndApplicableQuota(t *testing.T) {
+func TestWorkspaceCapacityUsesExactSharedQuota(t *testing.T) {
 	root, manager, member, outsider, group := workspaceFixture(t)
 	teamScope := "/teams/" + group.ID
+	personalScope := fmt.Sprintf("/personal/%d", member.ID)
 	index := indexing.GetIndex("Files")
 	index.Config.ResolvedRules.IndexingDisabled = false
 	index.SetFolderSize(teamScope+"/", 4096)
-	index.SetFolderSize(fmt.Sprintf("/personal/%d/", member.ID), 1024)
-	if _, err := state.CreateFolderQuota(root, teamScope, member.ID, 8192, quota.MeterIndexSize); err != nil {
+	index.SetFolderSize(personalScope+"/", 1024)
+	for _, policy := range []struct {
+		path  string
+		user  uint64
+		limit int64
+	}{
+		{"/", 0, 5000},
+		{teamScope, member.ID, 4500},
+		{teamScope + "/restricted", 0, 512},
+		{personalScope, 0, 2048},
+	} {
+		if _, err := state.CreateFolderQuota(root, policy.path, policy.user, policy.limit, quota.MeterIndexSize); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	team := "team-" + group.ID
+	readWorkspaceCapacity(t, outsider, team, http.StatusForbidden)
+	readWorkspaceCapacity(t, nil, "personal", http.StatusForbidden)
+	if data := readWorkspaceCapacity(t, member, team, http.StatusOK); data.UsedBytes == nil || *data.UsedBytes != 4096 || data.LimitBytes != nil {
+		t.Fatalf("space without a quota inherited an unrelated display limit: %+v", data)
+	} else if total, known := workspaces.SpaceDiskTotal(root, teamScope); known && (data.DiskTotal == nil || *data.DiskTotal != total) {
+		t.Fatalf("space without a quota did not show the volume total: %+v", data)
+	}
+	if _, err := state.CreateFolderQuota(root, teamScope, 0, 8192, quota.MeterIndexSize); err != nil {
 		t.Fatal(err)
 	}
-	read := func(user *users.User, workspace string, wantStatus int) workspaceCapacityResponse {
-		t.Helper()
-		w := httptest.NewRecorder()
-		status, err := workspaceCapacityHandler(w, httptest.NewRequest(http.MethodGet, "/workspaces/capacity?workspace="+workspace, nil), &Context{User: user})
-		if status != wantStatus {
-			t.Fatalf("capacity for %s: got %d, want %d (%v)", workspace, status, wantStatus, err)
+	for _, user := range []*users.User{member, manager} {
+		if data := readWorkspaceCapacity(t, user, team, http.StatusOK); data.UsedBytes == nil || *data.UsedBytes != 4096 || data.LimitBytes == nil || *data.LimitBytes != 8192 || data.DiskTotal != nil {
+			t.Fatalf("wrong shared capacity for %s: %+v", user.Username, data)
 		}
-		var body workspaceCapacityResponse
-		if status == http.StatusOK {
-			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
-				t.Fatal(err)
-			}
-			if strings.Contains(w.Body.String(), root) || w.Header().Get("Cache-Control") != "private, no-store" {
-				t.Fatal("capacity response exposed a host path or was cacheable")
-			}
-		}
-		return body
 	}
-	team := "team-" + group.ID
-	read(outsider, team, http.StatusForbidden)
-	read(nil, "personal", http.StatusForbidden)
-	if data := read(member, team, http.StatusOK); data.UsedBytes == nil || *data.UsedBytes != 4096 || data.Quota == nil || data.Quota.FreeBytes != 4096 {
-		t.Fatalf("wrong team capacity: %+v", data)
-	}
-	if data := read(member, "personal", http.StatusOK); data.UsedBytes == nil || *data.UsedBytes != 1024 || data.Quota != nil {
+	if data := readWorkspaceCapacity(t, member, "personal", http.StatusOK); data.UsedBytes == nil || *data.UsedBytes != 1024 || data.LimitBytes == nil || *data.LimitBytes != 2048 {
 		t.Fatalf("wrong personal capacity: %+v", data)
 	}
-	if data := read(manager, team, http.StatusOK); data.Quota != nil {
-		t.Fatalf("other member's quota leaked: %+v", data)
+	if data := readWorkspaceCapacity(t, manager, "personal", http.StatusOK); data.LimitBytes != nil {
+		t.Fatalf("another user's personal quota was visible: %+v", data)
 	}
+}
+
+func TestWorkspaceCapacityKeepsAccountedQuotaUsage(t *testing.T) {
+	root, manager, _, _, group := workspaceFixture(t)
+	scope := "/teams/" + group.ID
+	if _, err := state.CreateFolderQuota(root, scope, 0, 100, quota.MeterAccounted); err != nil {
+		t.Fatal(err)
+	}
+	reservation := state.BuildReserveChecks(manager, "Files", root, scope+"/file.txt", "", 0, 25)
+	if err := state.ReserveQuota("workspace-capacity", reservation); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.CommitQuota("workspace-capacity", 25); err != nil {
+		t.Fatal(err)
+	}
+	// An accounted policy displays bytes charged to that policy, regardless of
+	// whether a separate usage scan or index has been refreshed.
+	index := indexing.GetIndex("Files")
+	index.Config.ResolvedRules.IndexingDisabled = false
+	index.SetFolderSize(scope+"/", 10)
+	data := readWorkspaceCapacity(t, manager, "team-"+group.ID, http.StatusOK)
+	if data.UsedBytes == nil || *data.UsedBytes != 25 || data.LimitBytes == nil || *data.LimitBytes != 100 {
+		t.Fatalf("wrong accounted quota capacity: %+v", data)
+	}
+}
+
+func readWorkspaceCapacity(t *testing.T, user *users.User, workspace string, wantStatus int) workspaceCapacityResponse {
+	t.Helper()
+	w := httptest.NewRecorder()
+	status, err := workspaceCapacityHandler(w, httptest.NewRequest(http.MethodGet, "/workspaces/capacity?workspace="+workspace, nil), &Context{User: user})
+	if status != wantStatus {
+		t.Fatalf("capacity for %s: got %d, want %d (%v)", workspace, status, wantStatus, err)
+	}
+	var body workspaceCapacityResponse
+	if status == http.StatusOK {
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(w.Body.String(), `"diskFree"`) || w.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatal("capacity response exposed drive free space or was cacheable")
+		}
+	}
+	return body
+}
+
+func TestPersonalDefaultQuotaOnlyAppliesOnAccountCreation(t *testing.T) {
+	root, manager, member, _, _ := workspaceFixture(t)
+	admin := *manager
+	admin.Permissions.Admin = true
+
+	call := func(method, data string, user *users.User, want int) int64 {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(method, "/api/workspaces/usage/personal-default", strings.NewReader(data))
+		status, err := workspacePersonalDefaultQuotaHandler(w, r, &Context{User: user})
+		if status != want {
+			t.Fatalf("%s default quota: got %d, want %d, %v", method, status, want, err)
+		}
+		result := map[string]int64{}
+		if status == http.StatusOK {
+			if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return result["limitBytes"]
+	}
+	createUser := func(name string) *users.User {
+		t.Helper()
+		user := &users.User{FrontendUser: users.FrontendUser{Username: name, LoginMethod: users.LoginMethodPassword}}
+		if err := state.CreateUser(user, ""); err != nil {
+			t.Fatal(err)
+		}
+		return user
+	}
+	assertQuota := func(user *users.User, limit int64) {
+		t.Helper()
+		path := fmt.Sprintf("/personal/%d", user.ID)
+		folder, err := state.GetFolderQuotaByPath(root, path)
+		if limit == 0 {
+			if err == nil {
+				t.Fatalf("unexpected quota for %s: %+v", user.Username, folder)
+			}
+		} else if err != nil || folder.LimitBytes != limit || folder.Meter != quota.MeterAccounted {
+			t.Fatalf("wrong personal quota for %s: %+v (%v)", user.Username, folder, err)
+		}
+	}
+
+	call(http.MethodGet, "", member, http.StatusForbidden)
+	call(http.MethodPut, `{"limitBytes":2000}`, manager, http.StatusForbidden)
+	if initial := call(http.MethodGet, "", &admin, http.StatusOK); initial != 0 {
+		t.Fatalf("unexpected initial default: %d", initial)
+	}
+	call(http.MethodPut, `{}`, &admin, http.StatusBadRequest)
+	call(http.MethodPut, `{"limitBytes":-1}`, &admin, http.StatusBadRequest)
+	call(http.MethodPut, `{"limitBytes":1000}`, &admin, http.StatusOK)
+	first := createUser("personal-default-first")
+	assertQuota(first, 1000)
+	assertQuota(member, 0)
+
+	firstQuota, err := state.GetFolderQuotaByPath(root, fmt.Sprintf("/personal/%d", first.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := state.UpdateFolderQuota(firstQuota.ID, 1400, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	call(http.MethodPut, `{"limitBytes":2000}`, &admin, http.StatusOK)
+	second := createUser("personal-default-second")
+	assertQuota(second, 2000)
+	assertQuota(first, 1400)
+
+	check := state.BuildReserveChecks(second, "Files", root, fmt.Sprintf("/personal/%d/file.txt", second.ID), "", 0, 2100)
+	if err := state.ReserveQuota("default-limit", check); err == nil {
+		t.Fatal("a new account could exceed its assigned personal quota")
+	}
+
+	t.Setenv("FILEBROWSER_WORKSPACE_SOURCE", "/invalid-workspace-source")
+	failed := &users.User{FrontendUser: users.FrontendUser{Username: "personal-default-retry"}}
+	if err := state.CreateUser(failed, ""); err == nil {
+		t.Fatal("account creation succeeded without its configured quota")
+	}
+	if _, err := state.GetUserByUsername(failed.Username); err == nil {
+		t.Fatal("account survived a failed quota assignment")
+	}
+	t.Setenv("FILEBROWSER_WORKSPACE_SOURCE", root)
+	assertQuota(createUser(failed.Username), 2000)
+
+	call(http.MethodPut, `{"limitBytes":0}`, &admin, http.StatusOK)
+	assertQuota(createUser("personal-default-disabled"), 0)
+	assertQuota(second, 2000)
 }
 
 func TestUsageAdminPaginationAndMetadataBoundary(t *testing.T) {

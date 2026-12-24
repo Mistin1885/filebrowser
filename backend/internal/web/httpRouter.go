@@ -22,7 +22,7 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	registerShadowRegressionSink()
 	if state.WorkspacesEnabled() {
 		if store, err := state.Workspaces(); err == nil {
-			if source, _, err := workspaceSource(); err == nil {
+			if source, _, err := state.WorkspaceSource(); err == nil {
 				store.StartUsage(source)
 			}
 		}
@@ -30,6 +30,8 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	api.HandleFunc("GET /workspaces/policies", withAdmin(workspacePoliciesHandler))
 	api.HandleFunc("GET /workspaces/usage", withUser(workspaceUsageHandler))
 	api.HandleFunc("POST /workspaces/usage", withUser(workspaceUsageHandler))
+	api.HandleFunc("GET /workspaces/usage/personal-default", withAdmin(workspacePersonalDefaultQuotaHandler))
+	api.HandleFunc("PUT /workspaces/usage/personal-default", withAdmin(workspacePersonalDefaultQuotaHandler))
 	api.HandleFunc("GET /workspaces/capacity", withUser(workspaceCapacityHandler))
 	api.HandleFunc("GET /workspaces/shared", withUser(workspaceSharedHandler))
 	api.HandleFunc("GET /workspaces/trash", withUser(workspaceTrashHandler))

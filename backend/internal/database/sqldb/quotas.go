@@ -102,11 +102,20 @@ func (s *SQLStore) GetFolderQuotasForSourcePath(source, path string) ([]quota.Fo
 
 // SaveFolderQuota inserts or updates a folder quota.
 func (s *SQLStore) SaveFolderQuota(q *quota.FolderQuota) error {
+	return saveFolderQuota(s.db.Exec, q)
+}
+
+// SaveFolderQuotaTx writes a folder quota within an existing transaction.
+func (s *SQLStore) SaveFolderQuotaTx(tx *sql.Tx, q *quota.FolderQuota) error {
+	return saveFolderQuota(tx.Exec, q)
+}
+
+func saveFolderQuota(exec func(string, ...any) (sql.Result, error), q *quota.FolderQuota) error {
 	meter := q.Meter
 	if meter == "" {
 		meter = quota.MeterIndexSize
 	}
-	_, err := s.db.Exec(
+	_, err := exec(
 		`INSERT INTO quotas (id, source, path, user_id, limit_bytes, meter, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET source=excluded.source, path=excluded.path, user_id=excluded.user_id, limit_bytes=excluded.limit_bytes, meter=excluded.meter`,

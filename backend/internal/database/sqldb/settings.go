@@ -15,18 +15,27 @@ var ErrSettingNotFound = errors.New("setting not found")
 
 // GetSetting retrieves a setting by key
 func (s *SQLStore) GetSetting(key string) ([]byte, error) {
+	return getSetting(s.db.QueryRow, key)
+}
+
+// GetSettingTx reads a setting within an existing transaction.
+func (s *SQLStore) GetSettingTx(tx *sql.Tx, key string) ([]byte, error) {
+	return getSetting(tx.QueryRow, key)
+}
+
+func getSetting(queryRow func(string, ...any) *sql.Row, key string) ([]byte, error) {
 	query := `SELECT value FROM settings WHERE key = ?`
-	
+
 	var value []byte
-	err := s.db.QueryRow(query, key).Scan(&value)
-	
+	err := queryRow(query, key).Scan(&value)
+
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("%w: %s", ErrSettingNotFound, key)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get setting: %w", err)
 	}
-	
+
 	return value, nil
 }
 

@@ -381,14 +381,15 @@ func (s *Store) scanUsage(source, trash string, limit int, timeout time.Duration
 	return snap, nil
 }
 
-// SpaceDiskCapacity reports the volume serving an existing workspace root.
-func SpaceDiskCapacity(source, scope string) (total, free uint64, known bool) {
+// SpaceDiskTotal returns the capacity of the volume holding this workspace.
+func SpaceDiskTotal(source, scope string) (uint64, bool) {
 	root, err := usageRoot(source, strings.TrimPrefix(scope, "/"))
 	if err != nil {
-		return 0, 0, false
+		return 0, false
 	}
 	defer root.Close()
-	return usageDiskRoot(root)
+	total, _, known := usageDiskRoot(root)
+	return total, known
 }
 
 // Lookup only traverses the immutable metadata tree. It cannot access a host

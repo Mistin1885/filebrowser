@@ -37,7 +37,7 @@ func resolveWorkspacePolicyScope(r *http.Request, actor *users.User, source stri
 		}
 		return nil, 0, nil
 	}
-	_, managedSource, err := workspaceSource()
+	_, managedSource, err := state.WorkspaceSource()
 	if err != nil {
 		return nil, http.StatusServiceUnavailable, err
 	}
@@ -187,7 +187,7 @@ func workspacePoliciesHandler(w http.ResponseWriter, r *http.Request, d *Context
 	if r.URL.Query().Get("space") == "" {
 		return http.StatusBadRequest, fmt.Errorf("space is required")
 	}
-	sourcePath, source, err := workspaceSource()
+	sourcePath, source, err := state.WorkspaceSource()
 	if err != nil {
 		return http.StatusServiceUnavailable, err
 	}

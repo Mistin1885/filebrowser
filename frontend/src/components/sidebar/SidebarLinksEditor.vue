@@ -115,7 +115,7 @@
             <i class="material-symbols">horizontal_rule</i>
           </div>
           <div v-else class="link-icon">
-            <i :class="getIconClass(newLink.icon)">{{ newLink.icon || "link" }}</i>
+            <i :class="getIconClass(newLink.icon || 'link')">{{ newLink.icon || "link" }}</i>
           </div>
           <ToggleSwitch
             class="item sidebar-link-default-toggle"

@@ -5,7 +5,7 @@
 <script>
 import { onMounted } from "vue";
 import { mutations } from "@/store/index.ts"; // Import your store's mutations
-import { scheduleFullIcons } from "@/utils/loadFullIcons.js";
+import { loadCoreIcons, loadFullIcons, scheduleFullIcons } from "@/utils/loadFullIcons.js";
 
 mutations.setLoading("main-app", true);
 export default {
@@ -13,13 +13,7 @@ export default {
   computed: {},
   setup() {
     onMounted(async () => {
-      if (document.fonts?.load) {
-        try {
-          await document.fonts.load("24px 'Material Symbols Core'");
-        } catch {
-          // Core icons still render once the preloaded font finishes loading.
-        }
-      }
+      const coreLoaded = await loadCoreIcons();
 
       mutations.setLoading("main-app", false);
       const loadingLoader = document.querySelector("body > .loader");
@@ -27,7 +21,8 @@ export default {
         loadingLoader.remove();
       }
 
-      scheduleFullIcons();
+      if (coreLoaded) scheduleFullIcons();
+      else void loadFullIcons();
     });
   },
 };

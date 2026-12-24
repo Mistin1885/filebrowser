@@ -6,38 +6,57 @@
         <span class="workspace-used-label">{{ t('usage.workspaceUsed') }}</span>
         <strong>{{ capacity.usedBytes == null ? '—' : size(capacity.usedBytes) }}</strong>
       </span>
-      <UsageMeter v-if="meter" class="capacity-meter" :amount="meter.total - meter.free" :total="meter.total" :label="meter.label">
-        <template #caption>{{ meter.label }}</template>
+      <UsageMeter
+        v-if="showMeter"
+        class="capacity-meter"
+        :amount="capacity.usedBytes"
+        :total="meterTotal"
+        :label="meterLabel"
+        :show-amount="false"
+      >
+        <template #caption>{{ meterLabel }}</template>
       </UsageMeter>
-      <strong v-if="meter" class="capacity-available">{{ t('usage.availableSize', { size: size(meter.free) }) }}</strong>
+      <span v-else-if="quotaLabel" class="capacity-meter">{{ quotaLabel }}</span>
+      <strong class="capacity-available">{{ availableLabel }}</strong>
     </div>
   </section>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useI18n } from '@/i18n/index.ts';
 import { state } from '@/store/index.ts';
+import { eventBus } from '@/store/eventBus.ts';
 import { getHumanReadableFilesize as size } from '@/utils/filesizes.js';
 import { workspaceApi } from '@/utils/workspaces.js';
 import UsageMeter from '@/components/settings/UsageMeter.vue';
 
 const { t } = useI18n();
+const route = useRoute();
+const workspace = computed(() => {
+  const id = route.query.workspace;
+  return typeof id === 'string' && id ? id : 'personal';
+});
 const capacity = ref(null);
 let request;
 let timer;
 
-const meter = computed(() => {
-  const data = capacity.value;
-  if (!data) return null;
-  const { quota, diskKnown, diskTotal, diskFree } = data;
-  if (quota && (!diskKnown || quota.freeBytes <= diskFree)) {
-    return { label: t('usage.uploadQuota'), total: quota.limitBytes, free: quota.freeBytes };
+const quotaLabel = computed(() => capacity.value?.limitBytes > 0
+  ? t('usage.workspaceQuotaLimit', { size: size(capacity.value.limitBytes) })
+  : '');
+const meterTotal = computed(() => capacity.value?.limitBytes || capacity.value?.diskTotal || 0);
+const meterLabel = computed(() => quotaLabel.value || t('usage.diskRatio'));
+const showMeter = computed(() => meterTotal.value > 0 && capacity.value?.usedBytes != null);
+const availableLabel = computed(() => {
+  if (!quotaLabel.value) {
+    return capacity.value?.diskTotal > 0
+      ? t('usage.workspaceDiskTotal', { size: size(capacity.value.diskTotal) })
+      : t('usage.workspaceQuotaUnset');
   }
-  if (diskKnown && diskTotal > 0) {
-    return { label: t('usage.sharedDisk'), total: diskTotal, free: Math.min(diskFree, diskTotal) };
-  }
-  return null;
+  if (!showMeter.value) return t('usage.workspaceUsagePending');
+  const remaining = Math.max(0, capacity.value.limitBytes - capacity.value.usedBytes);
+  return t('usage.workspaceQuotaRemaining', { size: size(remaining) });
 });
 
 async function refresh() {
@@ -45,25 +64,31 @@ async function refresh() {
   const controller = new AbortController();
   request = controller;
   try {
-    const next = await workspaceApi.capacity(controller.signal);
+    const next = await workspaceApi.capacity(workspace.value, controller.signal);
     if (!controller.signal.aborted) capacity.value = next;
   } catch {
     if (!controller.signal.aborted) capacity.value = null;
   }
 }
 
+watch(workspace, () => {
+  capacity.value = null;
+  void refresh();
+}, { immediate: true });
+
 watch(() => state.reload, (reload) => {
   if (reload) void refresh();
 }, { flush: 'sync' });
 
 onMounted(() => {
-  void refresh();
+  eventBus.on('workspacePoliciesChanged', refresh);
   timer = window.setInterval(() => {
     if (!document.hidden) void refresh();
   }, 60000);
 });
 
 onUnmounted(() => {
+  eventBus.off('workspacePoliciesChanged', refresh);
   window.clearInterval(timer);
   request?.abort();
 });

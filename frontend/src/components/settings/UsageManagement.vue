@@ -17,6 +17,7 @@
         <div class="usage-disk-values"><span>{{ $t('usage.availableSize', {size:size(report.diskFree)}) }}</span><span>{{ $t('usage.totalSize', {size:size(report.diskTotal)}) }}</span></div>
       </div>
       <div class="usage-tabs" role="tablist" :aria-label="$t('usage.category')"><button v-for="tab in categories" :key="tab.key" class="button" role="tab" :aria-selected="kind===tab.key" :class="{selected:kind===tab.key}" @click="category(tab.key)">{{ tab.label }}</button></div>
+      <PersonalDefaultQuota v-if="kind === 'personal' && !space" />
       <nav v-if="space" class="usage-breadcrumbs" :aria-label="$t('usage.location')"><button @click="openSpace('')">{{ $t(kind==='personal'?'usage.users':'usage.teams') }}</button><i class="material-symbols" aria-hidden="true">chevron_right</i><button @click="openPath('')">{{ report.spaceName }}</button><template v-for="crumb in crumbs" :key="crumb.path"><i class="material-symbols" aria-hidden="true">chevron_right</i><button @click="openPath(crumb.path)">{{ crumb.name }}</button></template></nav>
       <div v-if="space && area === 'files' && !policyVisible && !loading && !report.spaceOrphan" class="usage-policy-toolbar">
         <button class="button" type="button" @click="policyVisible = true">{{ $t('usage.policies') }}</button>
@@ -52,11 +53,12 @@
 import { workspaceApi } from '@/utils/workspaces.js';
 import { getHumanReadableFilesize } from '@/utils/filesizes.js';
 import ExpandDropdown from '@/components/settings/ExpandDropdown.vue';
+import PersonalDefaultQuota from '@/components/settings/PersonalDefaultQuota.vue';
 import WorkspacePolicies from '@/components/settings/WorkspacePolicies.vue';
 import UsageMeter from '@/components/settings/UsageMeter.vue';
 import LoadingSpinner from '@/components/LoadingSpinner.vue';
 export default {
- components:{ExpandDropdown,LoadingSpinner,UsageMeter,WorkspacePolicies},
+ components:{ExpandDropdown,LoadingSpinner,PersonalDefaultQuota,UsageMeter,WorkspacePolicies},
  data:()=>({report:{},policyVisible:false,kind:'personal',space:'',path:'',area:'files',metric:'allocated',sort:'size',search:'',page:1,loading:true,refreshing:false,error:'',timer:null,debounce:null,request:0,disposed:false,ticks:0}),
  computed:{
   meterTotal(){return this.space ? this.value(this.report.folder) : this.report.diskKnown ? this.report.diskTotal : null;},

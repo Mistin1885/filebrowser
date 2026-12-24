@@ -37,7 +37,7 @@ func authorizeWorkspaceShare(visitor *users.User, link *share.Share) error {
 	if err != nil {
 		return err
 	}
-	source, _, err := workspaceSource()
+	source, _, err := state.WorkspaceSource()
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func bindWorkspaceShare(link *share.Share, u *users.User, id string) error {
 		return err
 	}
 	existing := link.WorkspaceID != ""
-	source, _, err := workspaceSource()
+	source, _, err := state.WorkspaceSource()
 	if err != nil {
 		return err
 	}
@@ -236,7 +236,7 @@ func recheckWorkspaceUpload(w http.ResponseWriter, r *http.Request, d *Context) 
 		if err != nil {
 			return err
 		}
-		source, _, err := workspaceSource()
+		source, _, err := state.WorkspaceSource()
 		if err != nil {
 			return err
 		}

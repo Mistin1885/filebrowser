@@ -156,7 +156,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  src: url("/fonts/material-symbols-core-filled.woff2") format("woff2");
+  src: url("/fonts/material-symbols-core-filled.woff2?v=04c820672361") format("woff2");
 }
 
 /* Declared here but not referenced until html.icons-full — keeps the 3.8 MB font lazy. */
@@ -164,7 +164,7 @@
   font-family: "Material Symbols Outlined";
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
+  font-display: block;
   src: url("/fonts/material-symbols.woff2") format("woff2");
 }
 
@@ -202,4 +202,15 @@ html:not(.icons-full) .material-symbols {
 html.icons-full .material-symbols-outlined,
 html.icons-full .material-symbols {
   font-family: "Material Symbols Outlined";
+}
+
+
+/* Keep icon slots stable while loading. Raw ligature names are never shown
+   before a font that can render the icon is ready. */
+html:not(.icons-core):not(.icons-full) :is(.material-symbols, .material-symbols-outlined),
+html:not(.icons-full) .material-symbols-extra,
+.material-symbols-unavailable {
+  visibility: hidden;
+  inline-size: 1em;
+  overflow: hidden;
 }

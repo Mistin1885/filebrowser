@@ -25,14 +25,6 @@ type workspaceView struct {
 	Source string `json:"source"`
 }
 
-func workspaceSource() (string, string, error) {
-	path := os.Getenv("FILEBROWSER_WORKSPACE_SOURCE")
-	source, ok := settings.Config.Server.SourceMap[path]
-	if !ok {
-		return "", "", fmt.Errorf("FILEBROWSER_WORKSPACE_SOURCE must match a configured source path")
-	}
-	return source.Path, source.Name, nil
-}
 func workspaceID(r *http.Request) string {
 	id := r.URL.Query().Get("workspace")
 	if id == "" {
@@ -95,7 +87,7 @@ func scopedWorkspaceUser(original *users.User, id string) (*users.User, error) {
 	if err != nil {
 		return nil, err
 	}
-	source, _, err := workspaceSource()
+	source, _, err := state.WorkspaceSource()
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +176,7 @@ func workspaceListHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
-	_, source, err := workspaceSource()
+	_, source, err := state.WorkspaceSource()
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
@@ -268,7 +260,7 @@ func workspaceTrashHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	if err != nil {
 		return http.StatusForbidden, err
 	}
-	source, _, err := workspaceSource()
+	source, _, err := state.WorkspaceSource()
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
