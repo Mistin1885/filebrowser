@@ -3,7 +3,7 @@ import { getters, state } from "@/store/index.ts";
 
 function manifestBaseUrl() {
   const base = globalVars.baseURL || "/";
-  return `${base}internal/static/site.webmanifest`;
+  return `${base}static/site.webmanifest`;
 }
 
 export function updateManifestLink() {

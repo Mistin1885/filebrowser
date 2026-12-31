@@ -27,17 +27,14 @@ test("Create first new file with basic auth", async ({ page, checkForErrors }, t
   await page.locator('button[aria-label="Close"]').click();
   await expect(page.locator('.listing-items .file-items')).toHaveCount(1 + testInfo.retry);
 
-  // clear basic auth credentials from browser headers for public routes
-  await page.setExtraHTTPHeaders({});
-
   // check share hash
   const shareHash = await page.evaluate(() => localStorage.getItem('shareHash'));
   if (shareHash === "" || shareHash === null) {
     throw new Error("Share hash not found in localStorage");
   }
 
-  // test public share route (no auth required)
-  await page.goto(`/subpath/public/share/${shareHash}`);
+  // Folder shares stay behind the same proxy authentication as the member app.
+  await page.goto(`/subpath/internal/share/${shareHash}`);
   await expect(page).toHaveTitle("Graham's Filebrowser - Share - demo-127.0.0.1");
   await expect(page.locator('.listing-items .file-items')).toHaveCount(1 + testInfo.retry);
   await expect(page.locator(`a[aria-label="${fileName}"]`)).toBeVisible();
@@ -50,7 +47,10 @@ test("Verify basic auth is required for protected route", async ({ page }) => {
   const response = await page.goto("/subpath/");
   expect(response?.status()).toBe(401);
 
-  // verify public routes still work without auth
+  const css = await page.request.get("/subpath/static/css/variables.css");
+  expect(css.status()).toBe(401);
+
+  // The public viewer must never expose the member app.
   const publicResponse = await page.goto("/subpath/public/static/index.html");
-  expect(publicResponse?.status()).toBe(200);
+  expect(publicResponse?.status()).toBe(404);
 });

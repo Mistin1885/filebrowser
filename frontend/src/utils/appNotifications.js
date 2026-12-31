@@ -60,7 +60,7 @@ export function setAppNotificationsEnabled(enabled) {
 function notificationIcon() {
   const base = globalVars.baseURL || "/";
   const normalizedBase = base.endsWith("/") ? base : `${base}/`;
-  return new URL(`${normalizedBase}internal/static/icons/pwa-icon-192.png`, window.location.origin).toString();
+  return new URL(`${normalizedBase}static/icons/pwa-icon-192.png`, window.location.origin).toString();
 }
 
 export function formatNotificationCount(count) {

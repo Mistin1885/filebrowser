@@ -358,7 +358,7 @@ func TestPublicNamespace(t *testing.T) {
 				t.Fatalf("unexpected public route %s: %d", path, rec.Code)
 			}
 		}
-		if rec := get("/internal/static/assets/member.js"); rec.Body.String() != "member" {
+		if rec := get("/static/assets/member.js"); rec.Body.String() != "member" {
 			t.Fatalf("member asset unavailable %d", rec.Code)
 		}
 		for _, path := range []string{"share/demo", "share/demo/", "static/viewer.js", "static/viewer.css"} {

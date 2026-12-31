@@ -22,7 +22,7 @@
 
 - **內部分享** 預設使用 `/internal/share/{hash}`，須登入。My Files 需指定帳號或群組，收件者可從「與我分享」開啟。Team Space 只允許目前成員。既有工作區分享仍為內部，請從分享管理重新複製網址。
 - **公開分享** 使用 `/public/share/{hash}`，限單一檔案。持有連結者可預覽支援的格式、顯示 QR Code 或下載。可設定有效期和分享密碼。公開頁不使用會員登入狀態，也不將檔案加入「與我分享」。若要更改分享範圍，請建立新連結並撤銷舊連結。
-- Team Spaces 部署中，`/public/*` 僅提供公開分享頁、專用的 `static/viewer.js`、`static/viewer.css` 與 `api/resources/` 下的 `info`、`view`、`download`。會員頁面、PWA 和播放元件改用 `/internal/static/*`，原分享 API 移至 `/internal/api/*`。請先部署新版再設定 Cloudflare Access 例外，並保持首頁、`/api/*`、`/internal/*` 的存取限制。若有 Base URL，需加上該前綴。
+- Team Spaces 部署中，`/public/*` 僅提供公開分享頁、專用的 `static/viewer.js`、`static/viewer.css` 與 `api/resources/` 下的 `info`、`view`、`download`。會員頁面、PWA 和播放元件改用 `/static/*`，原分享 API 移至 `/internal/api/*`。請先部署新版再設定 Cloudflare Access 例外，並保持首頁、`/static/*`、`/api/*`、`/internal/*` 的存取限制。若有 Base URL，需加上該前綴。
 - 使用量與分享清單顯示 GitHub 帳號。只有管理員的使用者清單顯示經 Access 驗證的 Email，既有帳號可在下次 GitHub 登入時補齊。
 
 ## 儲存與啟動

@@ -159,7 +159,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 	if defaultDark {
 		defaultThemeColor = settings.Config.Frontend.Styling.DarkBackground
 	}
-	staticURL := settings.Config.Http.BaseURL + "internal/static"
+	staticURL := settings.Config.Http.BaseURL + "static"
 	description := settings.Config.Frontend.Description
 	title := settings.Config.Frontend.Name
 	banner := staticURL + "/icons/pwa-icon-512.png" // largest generated PWA icon
@@ -487,6 +487,7 @@ func staticAssetHandler(w http.ResponseWriter, r *http.Request) {
 	// Serve uncompressed version
 	fileContents, err = fs.ReadFile(assetFs, assetPath)
 	if err != nil {
+		w.Header().Set("Cache-Control", "no-store")
 		http.NotFound(w, r)
 		return
 	}

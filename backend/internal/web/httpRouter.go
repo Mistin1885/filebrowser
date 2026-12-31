@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -237,7 +238,9 @@ func configureHTTPRouter(router, api, publicRoutes, internalShareAPI *http.Serve
 	// Keep the entire legacy share API behind Access, even without Team Spaces.
 	internalPath := settings.Config.Http.BaseURL + "internal"
 	router.Handle(internalPath+"/api/", http.StripPrefix(internalPath+"/api", internalShareAPI))
-	router.Handle("GET "+internalPath+"/static/", http.StripPrefix(internalPath, http.HandlerFunc(staticAssetHandler)))
+	// Service Hub reserves /internal/. Bootstrap assets must also work without share routes.
+	base := strings.TrimSuffix(settings.Config.Http.BaseURL, "/")
+	router.Handle("GET "+base+"/static/", http.StripPrefix(base, http.HandlerFunc(staticAssetHandler)))
 	if state.WorkspacesEnabled() {
 		registerPublicFiles(publicRoutes)
 	}
