@@ -411,10 +411,10 @@ export const getters = {
     return removePrefix(state.route.path, trimModifier)
   },
   shareHash: () => {
-    if (!(state.route.path ?? '').startsWith('/public/share')) {
+    if (!(state.route.path ?? '').startsWith('/internal/share')) {
       return ""
     }
-    const urlPath = getters.routePath('/public/share')
+    const urlPath = getters.routePath('/internal/share')
     const urlPathParts = urlPath.split('/')
     if (urlPathParts.length < 1) {
       return ""
@@ -422,13 +422,13 @@ export const getters = {
     return urlPathParts[1]
   },
   sharePathBase: () => {
-    return `/public/share/${getters.shareHash()}/`
+    return `/internal/share/${getters.shareHash()}/`
   },
   getSharePath: (subPath = "") => {
-    if (!(state.route.path ?? '').startsWith('/public/share')) {
+    if (!(state.route.path ?? '').startsWith('/internal/share')) {
       return ""
     }
-    let urlPath = getters.routePath('/public/share')
+    let urlPath = getters.routePath('/internal/share')
     if (urlPath === "/" || urlPath === "") {
       return "";
     }

@@ -1004,7 +1004,7 @@ export default {
           iosNative: true,
           container: '.plyr-viewer',
         },
-        iconUrl: `${globalVars.baseURL}public/static/img/plyr.svg`,
+        iconUrl: `${globalVars.baseURL}internal/static/img/plyr.svg`,
         // Blob/async tracks need addtrack → captions.update; otherwise meta never fills and toggle CC throws (track undefined).
         // Do not call toggleCaptions() here — Plyr already applies `plyr` localStorage for captions on/off.
         captions: {

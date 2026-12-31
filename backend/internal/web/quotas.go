@@ -16,6 +16,7 @@ import (
 
 type folderQuotaResponse struct {
 	workspacePolicyPath
+	DisplayName       string `json:"displayName,omitempty"`
 	Username          string `json:"username,omitempty"`
 	UnavailableOwner  bool   `json:"unavailableOwner,omitempty"`
 	Source            string `json:"source"`

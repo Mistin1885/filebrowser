@@ -72,7 +72,7 @@ func resolveWorkspacePolicyScope(r *http.Request, actor *users.User, source stri
 		}
 		name = user.GitHubDisplayName()
 		if name == "" {
-			name = user.Username
+			name = user.AccountName()
 		}
 		name = "My Files · " + name
 	case "teams":
@@ -220,6 +220,7 @@ func workspacePoliciesHandler(w http.ResponseWriter, r *http.Request, d *Context
 				user, err := state.GetUserByID(q.UserID)
 				if err == nil {
 					item.Username = user.Username
+					item.DisplayName = user.AccountName()
 				} else {
 					item.UnavailableOwner = true
 				}

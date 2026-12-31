@@ -47,7 +47,7 @@ export function enableOverlaidHintController({
     const use = btn?.querySelector('use');
     if (!use) return;
     const icon = currentlyPlaying ? 'pause' : 'play';
-    const href = `${baseUrl}public/static/img/plyr.svg#plyr-${icon}`;
+    const href = `${baseUrl}internal/static/img/plyr.svg#plyr-${icon}`;
     use.setAttribute('href', href);
     use.setAttribute('xlink:href', href);
   };

@@ -269,6 +269,7 @@ type User struct {
 	FrontendUser
 	ID                 uint64 `json:"id,omitempty"`
 	CloudflareIdentity string `json:"-"`
+	GitHubEmail        string `json:"-"`
 	GitHubUsername     string `json:"-"`
 	// PermissionsFieldMask marks global permission keys a programmatic create caller
 	// explicitly supplied; not persisted. JSON create requests record key presence on

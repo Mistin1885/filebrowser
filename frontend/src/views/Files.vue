@@ -376,7 +376,7 @@ export default {
         this.lastShareHash = hash;
 
         // Parse share route to get subPath
-        const urlPath = getters.routePath('public/share')
+        const urlPath = getters.routePath('internal/share')
         const parts = urlPath.split("/");
         // Decode each part since URL paths are encoded
         const decodedParts = parts.slice(2).map(part => decodeURIComponent(part));

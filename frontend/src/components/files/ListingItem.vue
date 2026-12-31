@@ -550,7 +550,7 @@ export default {
     },
     getUrl() {
       if (this.hash) {
-        return `${globalVars.baseURL}public/share/${this.hash}/${url.encodedPath(this.path)}`;
+        return `${globalVars.baseURL}internal/share/${this.hash}/${url.encodedPath(this.path)}`;
       }
       return `${globalVars.baseURL}files/${encodeURIComponent(this.source)}${url.encodedPath(this.path)}`;
     },

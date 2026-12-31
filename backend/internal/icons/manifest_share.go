@@ -26,11 +26,11 @@ func ShareRootFromStartURL(baseURL, startURL string) (shareRoot, normalizedStart
 	}
 
 	rel := strings.TrimPrefix(startURL, baseURL)
-	if !strings.HasPrefix(rel, "public/share/") {
+	if !strings.HasPrefix(rel, "internal/share/") {
 		return "", "", false
 	}
 
-	rest := strings.TrimPrefix(rel, "public/share/")
+	rest := strings.TrimPrefix(rel, "internal/share/")
 	hash, subPath, _ := strings.Cut(rest, "/")
 	if !isValidShareHash(hash) {
 		return "", "", false
@@ -41,12 +41,12 @@ func ShareRootFromStartURL(baseURL, startURL string) (shareRoot, normalizedStart
 		}
 	}
 
-	shareRoot = baseURL + "public/share/" + hash + "/"
+	shareRoot = baseURL + "internal/share/" + hash + "/"
 	normalizedStart = startURL
 	if !strings.HasPrefix(normalizedStart, shareRoot) && normalizedStart != strings.TrimSuffix(shareRoot, "/") {
 		return "", "", false
 	}
-	if normalizedStart == baseURL+"public/share/"+hash {
+	if normalizedStart == baseURL+"internal/share/"+hash {
 		normalizedStart = shareRoot
 	}
 
@@ -56,8 +56,8 @@ func ShareRootFromStartURL(baseURL, startURL string) (shareRoot, normalizedStart
 // ShareHashFromHTTPPath extracts a share hash from common FileBrowser share routes.
 func ShareHashFromHTTPPath(path, baseURL string) string {
 	prefixes := []string{
-		strings.TrimSuffix(baseURL, "/") + "/public/share/",
-		"/public/share/",
+		strings.TrimSuffix(baseURL, "/") + "/internal/share/",
+		"/internal/share/",
 	}
 	for _, prefix := range prefixes {
 		if !strings.HasPrefix(path, prefix) {

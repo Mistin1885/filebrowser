@@ -3,7 +3,7 @@
     <p v-if="spaceName" class="quota-source">{{ spaceName }}</p>
     <p class="quota-path">{{ actualPath ? `${source}:${actualPath}` : targetPath }}</p>
     <p v-if="!actualPath" class="quota-source">{{ source }}</p>
-    <p v-if="props.username" class="quota-source">{{ props.username }}</p>
+    <p v-if="props.username" class="quota-source">{{ props.displayName || props.username }}</p>
     <QuotaFolderBar
       class="quota-usage-bar"
       :source="source"
@@ -109,6 +109,7 @@ const props = withDefaults(
     path?: string;
     policySpace?: string;
     username?: string;
+    displayName?: string;
     actualPath?: string;
     spaceName?: string;
   }>(),

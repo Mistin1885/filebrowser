@@ -90,11 +90,11 @@ func generatePWAManifest(name, description, baseURL, themeColor, backgroundColor
 }
 
 // InitializePWAManifest caches the PWA manifest at startup. Icon URLs always point at
-// PNGs under public/static/icons/, which GeneratePWAIcons produces from the configured
+// PNGs under internal/static/icons/, which GeneratePWAIcons produces from the configured
 // favicon (custom SVG uses a raster sidecar as the raster source).
 func InitializePWAManifest() {
 	config := &settings.Config
-	staticURL := config.Http.BaseURL + "public/static"
+	staticURL := config.Http.BaseURL + "internal/static"
 	title := config.Frontend.Name
 	description := config.Frontend.Description
 	pwaIcon192 := staticURL + "/icons/pwa-icon-192.png"

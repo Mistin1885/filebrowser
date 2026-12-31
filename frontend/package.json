@@ -8,8 +8,8 @@
     "node": "^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "build": "vite build",
-    "build:docker": "SKIP_TYPECHECK=1 vite build",
+    "build": "vite build && vite build --config vite.public.config.ts",
+    "build:docker": "SKIP_TYPECHECK=1 vite build && vite build --config vite.public.config.ts",
     "dev": "vite",
     "watch": "vite build --watch",
     "typecheck": "vue-tsc --build",

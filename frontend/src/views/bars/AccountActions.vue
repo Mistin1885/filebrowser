@@ -96,7 +96,7 @@ function openSettings() {
 
 async function signOut() {
   if (getters.isShare() && state.shareInfo?.hash) {
-    const base = `${globalVars.baseURL}public/share/${state.shareInfo.hash}`;
+    const base = `${globalVars.baseURL}internal/share/${state.shareInfo.hash}`;
     const subpath = url.removeLeadingSlash(state.req?.path || "/");
     await logout(subpath ? `${base}/${url.encodedPath(subpath)}` : base);
     return;

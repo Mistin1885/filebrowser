@@ -3,9 +3,11 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -13,7 +15,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/workspaces"
 )
 
-// Never trust a share visitor's optional/expired authentication. Workspace shares
+// Never trust a share visitor's optional/expired authentication. Internal shares
 // require a live session or API token on every metadata and file request.
 func authenticateWorkspaceShare(w http.ResponseWriter, r *http.Request, d *Context, link *share.Share) error {
 	if !state.WorkspacesEnabled() {
@@ -26,7 +28,15 @@ func authenticateWorkspaceShare(w http.ResponseWriter, r *http.Request, d *Conte
 	return authorizeWorkspaceShare(d.User, link)
 }
 func authorizeWorkspaceShare(visitor *users.User, link *share.Share) error {
-	if visitor == nil || visitor.ID == 0 || link.WorkspaceID == "" {
+	if link.PublicLink || visitor == nil || visitor.ID == 0 {
+		return workspaces.ErrForbidden
+	}
+	return checkWorkspaceShare(visitor, link)
+}
+
+// A nil visitor is valid only on the isolated public file endpoints.
+func checkWorkspaceShare(visitor *users.User, link *share.Share) error {
+	if (visitor == nil) != link.PublicLink || link.WorkspaceID == "" || (link.Expire > 0 && link.Expire <= time.Now().Unix()) {
 		return workspaces.ErrForbidden
 	}
 	owner, err := state.UserForShareOwner(*link)
@@ -49,21 +59,6 @@ func authorizeWorkspaceShare(visitor *users.User, link *share.Share) error {
 		return err
 	}
 	ownerCaps, _ := ownerScoped.FilePermsForSourcePath(source)
-	visitorSpace := "personal"
-	if strings.HasPrefix(link.WorkspaceID, "team-") {
-		visitorSpace = link.WorkspaceID
-	}
-	visitorScoped, err := scopedWorkspaceUser(visitor, visitorSpace)
-	if err != nil {
-		return err
-	}
-	visitorCaps, _ := visitorScoped.FilePermsForSourcePath(source)
-	caps := users.IntersectSourceFilePermissions(ownerCaps, visitorCaps)
-	link.AllowCreate = link.AllowCreate && caps.Create
-	link.AllowModify = link.AllowModify && caps.Modify
-	link.AllowDelete = link.AllowDelete && caps.Delete
-	link.DisableDownload = link.DisableDownload || !caps.Download
-	link.DisableFileViewer = link.DisableFileViewer || !caps.View
 	// Ensure the share root itself cannot be exchanged for an escaping symlink.
 	root, err := filepath.EvalSymlinks(filepath.Join(source, scope))
 	if err != nil {
@@ -81,6 +76,29 @@ func authorizeWorkspaceShare(visitor *users.User, link *share.Share) error {
 	if err != nil || identity != link.WorkspaceIdentity {
 		return workspaces.ErrForbidden
 	}
+	if link.PublicLink {
+		if !ownerScoped.Permissions.Share {
+			return workspaces.ErrForbidden
+		}
+		link.DisableDownload = link.DisableDownload || !ownerCaps.Download
+		link.DisableFileViewer = link.DisableFileViewer || !ownerCaps.View
+		return restrictPublicFile(link, target)
+	}
+	visitorSpace := "personal"
+	if strings.HasPrefix(link.WorkspaceID, "team-") {
+		visitorSpace = link.WorkspaceID
+	}
+	visitorScoped, err := scopedWorkspaceUser(visitor, visitorSpace)
+	if err != nil {
+		return err
+	}
+	visitorCaps, _ := visitorScoped.FilePermsForSourcePath(source)
+	caps := users.IntersectSourceFilePermissions(ownerCaps, visitorCaps)
+	link.AllowCreate = link.AllowCreate && caps.Create
+	link.AllowModify = link.AllowModify && caps.Modify
+	link.AllowDelete = link.AllowDelete && caps.Delete
+	link.DisableDownload = link.DisableDownload || !caps.Download
+	link.DisableFileViewer = link.DisableFileViewer || !caps.View
 	if strings.HasPrefix(link.WorkspaceID, "team-") {
 		_, role, err := workspaceScope(visitor, link.WorkspaceID)
 		if err != nil {
@@ -108,6 +126,20 @@ func authorizeWorkspaceShare(visitor *users.User, link *share.Share) error {
 	}
 	return workspaces.ErrForbidden
 }
+func restrictPublicFile(link *share.Share, target string) error {
+	info, err := os.Stat(target)
+	if err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("public links require a single regular file")
+	}
+	link.AllowCreate, link.AllowModify, link.AllowDelete, link.AllowReplacements = false, false, false, false
+	link.DisableAnonymous, link.PerUserDownloadLimit, link.EnableOnlyOffice = false, false, false
+	link.DisableSidebar, link.DisableLoginOption, link.HideNavButtons = true, true, true
+	link.ShareType = "normal"
+	link.SidebarLinks, link.AllowedUsernames, link.AllowedGroupIDs = nil, nil, nil
+	link.RecipientIDs, link.RecipientNames = nil, nil
+	return nil
+}
+
 func bindWorkspaceShare(link *share.Share, u *users.User, id string) error {
 	if !state.WorkspacesEnabled() {
 		return nil
@@ -132,6 +164,9 @@ func bindWorkspaceShare(link *share.Share, u *users.User, id string) error {
 	}
 	link.WorkspaceIdentity = identity
 	link.WorkspaceID = id
+	if link.PublicLink {
+		return restrictPublicFile(link, filepath.Join(source, link.Path))
+	}
 	link.DisableAnonymous = true
 	preserveRecipients := existing && slices.Equal(link.AllowedUsernames, link.RecipientNames)
 	if !preserveRecipients {
@@ -143,16 +178,27 @@ func bindWorkspaceShare(link *share.Share, u *users.User, id string) error {
 		link.AllowedGroupIDs = nil
 		return nil
 	}
-	for _, name := range link.AllowedUsernames {
-		if preserveRecipients {
-			break
-		}
-		recipient, err := state.GetUserByUsername(strings.TrimSpace(name))
+	if !preserveRecipients && len(link.AllowedUsernames) > 0 {
+		accounts, err := state.GetAllUsers()
 		if err != nil {
-			return fmt.Errorf("share recipient does not exist")
+			return err
 		}
-		if !slices.Contains(link.RecipientIDs, recipient.ID) {
-			link.RecipientIDs = append(link.RecipientIDs, recipient.ID)
+		for _, name := range link.AllowedUsernames {
+			var recipient *users.User
+			for i := range accounts {
+				if strings.EqualFold(accounts[i].AccountName(), strings.TrimSpace(name)) {
+					if recipient != nil {
+						return fmt.Errorf("ambiguous recipient account")
+					}
+					recipient = &accounts[i]
+				}
+			}
+			if recipient == nil {
+				return fmt.Errorf("share recipient does not exist")
+			}
+			if !slices.Contains(link.RecipientIDs, recipient.ID) {
+				link.RecipientIDs = append(link.RecipientIDs, recipient.ID)
+			}
 		}
 	}
 	link.RecipientNames = append([]string(nil), link.AllowedUsernames...)
@@ -197,7 +243,7 @@ func workspaceSharedHandler(w http.ResponseWriter, r *http.Request, d *Context) 
 	}
 	items := []sharedItem{}
 	for _, link := range links {
-		if link.UserID == d.User.ID || link.WorkspaceID != "personal" {
+		if link.PublicLink || link.UserID == d.User.ID || link.WorkspaceID != "personal" {
 			continue
 		}
 		if authorizeWorkspaceShare(d.User, &link) != nil {
@@ -207,7 +253,7 @@ func workspaceSharedHandler(w http.ResponseWriter, r *http.Request, d *Context) 
 		if err != nil {
 			continue
 		}
-		items = append(items, sharedItem{Hash: share.PresentedHash(&link), Name: filepath.Base(link.Path), Owner: owner.Username})
+		items = append(items, sharedItem{Hash: share.PresentedHash(&link), Name: filepath.Base(link.Path), Owner: owner.AccountName()})
 	}
 	return RenderJSON(w, r, items)
 }

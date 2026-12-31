@@ -30,7 +30,7 @@ export default {
   watch:{'$route.fullPath'(){this.reload();}},
   mounted(){this.reload();},
   methods:{
-    shareURL(row){return `${globalVars.baseURL}public/share/${encodeURIComponent(row.hash)}/`;},
+    shareURL(row){return `${globalVars.baseURL}internal/share/${encodeURIComponent(row.hash)}/`;},
     async reload(){this.loading=true;this.error='';try{this.items=await fetchJSON(getApiPath(this.trash?'workspaces/trash':'workspaces/shared'));}catch(e){this.error=e.message;}finally{this.loading=false;}},
     async restore(row){this.restoring=true;this.error='';try{await fetchJSON(getApiPath('workspaces/trash'),{method:'POST',body:JSON.stringify({id:row.id})});await this.reload();}catch(e){this.error=e.status===409?this.$t('workspaces.restoreConflict'):e.message;}finally{this.restoring=false;}},
   },

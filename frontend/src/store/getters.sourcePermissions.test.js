@@ -92,7 +92,7 @@ describe('getters.sourcePermissions on read-only sources', () => {
   });
 
   it('leaves share permissions to the share, even over a read-only source', () => {
-    stateMock.route = { path: '/public/share/abc/' };
+    stateMock.route = { path: '/internal/share/abc/' };
     stateMock.shareInfo = { allowModify: true, allowCreate: true, allowDelete: true };
     expect(getters.sourcePermissions('archive')).toEqual(allowAll);
   });

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/icons"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/version"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
@@ -158,7 +159,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 	if defaultDark {
 		defaultThemeColor = settings.Config.Frontend.Styling.DarkBackground
 	}
-	staticURL := settings.Config.Http.BaseURL + "public/static"
+	staticURL := settings.Config.Http.BaseURL + "internal/static"
 	description := settings.Config.Frontend.Description
 	title := settings.Config.Frontend.Name
 	banner := staticURL + "/icons/pwa-icon-512.png" // largest generated PWA icon
@@ -270,6 +271,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"version":                versionString,
 		"commitSHA":              commitSHAString,
 		"signup":                 settings.Config.Auth.Methods.PasswordAuth.Signup,
+		"workspaceShares":        state.WorkspacesEnabled(),
 		"cloudflareAvailable":    settings.CloudflareMode(),
 		"noAuth":                 settings.Config.Auth.Methods.NoAuth,
 		"enableThumbs":           !settings.Config.Server.DisablePreviews,
@@ -412,8 +414,7 @@ func staticAssetHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", `default-src 'self'; style-src 'unsafe-inline';`)
 
 	// Strip baseURL and /static/ prefix to get clean asset path
-	path := strings.TrimPrefix(r.URL.Path, "/public")
-	path = strings.TrimPrefix(path, "/static/")
+	path := strings.TrimPrefix(r.URL.Path, "/static/")
 	// Handle special routes that need path mapping
 	var assetPath string
 	switch path {

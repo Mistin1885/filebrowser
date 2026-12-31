@@ -297,7 +297,7 @@ func onlyofficeClientConfigGetHandler(w http.ResponseWriter, r *http.Request, d 
 			"callbackUrl": callbackURL,
 			"user": map[string]interface{}{
 				"id":   strconv.FormatUint(uint64(d.User.ID), 10),
-				"name": d.User.Username,
+				"name": d.User.AccountName(),
 			},
 			"customization": map[string]interface{}{
 				"autosave":  true,
@@ -384,7 +384,7 @@ func buildOnlyOfficeViewURL(r *http.Request, source, path, hash, viewToken, auth
 		if shareToken != "" {
 			params.Set("token", shareToken)
 		}
-		return joinOnlyOfficeAPIURL(baseURL, "public/api/resources/view") + "?" + params.Encode()
+		return joinOnlyOfficeAPIURL(baseURL, "internal/api/resources/view") + "?" + params.Encode()
 	}
 	params.Set("source", source)
 	params.Set("auth", authToken)
@@ -407,7 +407,7 @@ func buildOnlyOfficeCallbackURL(r *http.Request, source, path, hash, authToken, 
 		if shareToken != "" {
 			params.Set("token", shareToken)
 		}
-		return joinOnlyOfficeAPIURL(baseURL, "public/api/office/callback") + "?" + params.Encode()
+		return joinOnlyOfficeAPIURL(baseURL, "internal/api/office/callback") + "?" + params.Encode()
 	}
 
 	// Regular callback URL - include source for non-share requests

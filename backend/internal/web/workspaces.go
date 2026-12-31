@@ -230,9 +230,9 @@ func workspaceManagementHandler(w http.ResponseWriter, r *http.Request, d *Conte
 			return http.StatusInternalServerError, err
 		}
 		for _, u := range all {
-			displayNames[u.ID] = u.GitHubDisplayName()
+			displayNames[u.ID] = u.AccountName()
 			accounts = append(accounts, workspaces.Member{
-				UserID: u.ID, Username: u.Username, DisplayName: displayNames[u.ID],
+				UserID: u.ID, Username: displayNames[u.ID], DisplayName: displayNames[u.ID],
 			})
 		}
 	}
@@ -242,11 +242,12 @@ func workspaceManagementHandler(w http.ResponseWriter, r *http.Request, d *Conte
 			displayName, ok := displayNames[member.UserID]
 			if !ok {
 				if account, err := state.GetUserByID(member.UserID); err == nil {
-					displayName = account.GitHubDisplayName()
+					displayName = account.AccountName()
 				}
 				displayNames[member.UserID] = displayName
 			}
 			member.DisplayName = displayName
+			member.Username = displayName
 		}
 	}
 	return RenderJSON(w, r, map[string]any{"admin": admin, "groups": groups, "users": accounts})

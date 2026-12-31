@@ -85,7 +85,7 @@ describe('getters.isDarkMode logged-out behavior', () => {
   });
 
   it('anonymous public share initialized light follows preference changes against a dark server default', () => {
-    stateMock.route = { path: '/public/share/hash/testdata/' };
+    stateMock.route = { path: '/internal/share/hash/testdata/' };
     stateMock.shareInfo = { enforceDarkLightMode: '' };
     stateMock.user = { username: 'anonymous', darkMode: false, locale: 'en' };
     globalVarsMock.darkMode = true;
@@ -96,7 +96,7 @@ describe('getters.isDarkMode logged-out behavior', () => {
   });
 
   it('anonymous public share initialized dark follows preference changes against a light server default', () => {
-    stateMock.route = { path: '/public/share/hash/1file1.txt' };
+    stateMock.route = { path: '/internal/share/hash/1file1.txt' };
     stateMock.shareInfo = { enforceDarkLightMode: '' };
     stateMock.user = { username: 'anonymous', darkMode: true, locale: 'en' };
     globalVarsMock.darkMode = false;
@@ -107,7 +107,7 @@ describe('getters.isDarkMode logged-out behavior', () => {
   });
 
   it('enforced share dark and light settings override the opposite anonymous preference', () => {
-    stateMock.route = { path: '/public/share/hash/testdata/' };
+    stateMock.route = { path: '/internal/share/hash/testdata/' };
     stateMock.user = { username: 'anonymous', darkMode: false, locale: 'en' };
     globalVarsMock.darkMode = false;
     stateMock.shareInfo = { enforceDarkLightMode: 'dark' };
@@ -120,7 +120,7 @@ describe('getters.isDarkMode logged-out behavior', () => {
   });
 
   it('an unenforced share follows the anonymous preference', () => {
-    stateMock.route = { path: '/public/share/hash/' };
+    stateMock.route = { path: '/internal/share/hash/' };
     stateMock.user = { username: 'anonymous', darkMode: true, locale: 'en' };
     globalVarsMock.darkMode = false;
     stateMock.shareInfo = null;
@@ -133,7 +133,7 @@ describe('getters.isDarkMode logged-out behavior', () => {
   });
 
   it('uses the server default until a share user has a boolean darkMode preference', () => {
-    stateMock.route = { path: '/public/share/hash/testdata/' };
+    stateMock.route = { path: '/internal/share/hash/testdata/' };
     globalVarsMock.darkMode = true;
     stateMock.user = null;
     expect(getters.isDarkMode()).toBe(true);
@@ -177,7 +177,7 @@ describe('getters.isDarkMode logged-out behavior', () => {
     expect(getters.isDarkMode()).toBe(false);
 
     stateMock.disableEventThemes = false;
-    stateMock.route = { path: '/public/share/hash/testdata/' };
+    stateMock.route = { path: '/internal/share/hash/testdata/' };
     stateMock.user = { username: 'anonymous', darkMode: false, locale: 'en' };
     expect(getters.isDarkMode()).toBe(false);
 
@@ -208,7 +208,7 @@ describe('getters.isDarkMode auto (follow system) behavior', () => {
   });
 
   it('resolves "auto" on a public share too', () => {
-    stateMock.route = { path: '/public/share/hash/testdata/' };
+    stateMock.route = { path: '/internal/share/hash/testdata/' };
     stateMock.shareInfo = { enforceDarkLightMode: '' };
     stateMock.user = { username: 'anonymous', darkMode: 'auto', locale: 'en' };
     stateMock.systemDark = true;
@@ -241,7 +241,7 @@ describe('anonymous share keeps "auto" unresolved', () => {
   });
 
   it('re-resolves the reactive system snapshot on every read', () => {
-    stateMock.route = { path: '/public/share/hash/testdata/' };
+    stateMock.route = { path: '/internal/share/hash/testdata/' };
     stateMock.shareInfo = { enforceDarkLightMode: '' };
     globalVarsMock.darkMode = 'auto';
     stateMock.user = getters.anonymous();

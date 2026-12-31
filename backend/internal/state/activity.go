@@ -3,11 +3,12 @@ package state
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	activityrec "github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	activitydb "github.com/gtsteffaniak/filebrowser/backend/internal/database/activity"
-	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 // InitActivityRecorder starts the global activity recorder using the SQL store.
@@ -43,9 +44,21 @@ func ListActivity(filter activitydb.QueryFilter) ([]activitydb.FrontendEntry, in
 	if err != nil {
 		return nil, 0, err
 	}
+	names := make(map[uint64]string)
 	items := make([]activitydb.FrontendEntry, 0, len(rows))
 	for _, row := range rows {
-		username := activityActorUsername(row.Entry, row.ActorUsername)
+		username, ok := names[row.UserID]
+		if !ok {
+			username = activityActorUsername(row.Entry, row.ActorUsername)
+			names[row.UserID] = username
+		}
+		if target := row.Details.TargetUsername; strings.Contains(target, "@") {
+			if u, err := GetUserByUsername(target); err == nil {
+				row.Details.TargetUsername = u.AccountName()
+			} else {
+				row.Details.TargetUsername = strings.SplitN(target, "@", 2)[0]
+			}
+		}
 		items = append(items, row.PrepForFrontend(username))
 	}
 	return items, total, nil
@@ -55,11 +68,11 @@ func activityActorUsername(row activitydb.Entry, joinedUsername string) string {
 	if row.UserID == 0 {
 		return users.AnonymousUserName
 	}
-	if joinedUsername != "" {
-		return joinedUsername
-	}
 	if u, err := GetUserByID(row.UserID); err == nil {
-		return u.Username
+		return u.AccountName()
+	}
+	if joinedUsername != "" {
+		return (users.User{FrontendUser: users.FrontendUser{Username: joinedUsername}}).AccountName()
 	}
 	return strconv.FormatUint(row.UserID, 10)
 }

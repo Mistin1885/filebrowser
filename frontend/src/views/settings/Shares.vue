@@ -28,6 +28,7 @@
       <template #cell-path="{ row }">
         <a :href="buildLink(row)" target="_blank" rel="noopener noreferrer">{{ row.path }}</a>
       </template>
+      <template #cell-publicLink="{ row }">{{ $t(row.publicLink ? 'workspaces.public' : 'workspaces.internal') }}</template>
       <template #cell-expire="{ row }">
         <template v-if="row.expire !== 0">{{ humanTime(row.expire) }}</template>
         <template v-else>{{ $t("general.permanent") }}</template>
@@ -157,6 +158,7 @@ export default {
           sortable: true,
           align: "center",
         },
+        ...(state.user.teamSpaces ? [{ key: "publicLink", label: this.$t("workspaces.audience") }] : []),
         {
           key: "expire",
           label: this.$t("general.expiration"),

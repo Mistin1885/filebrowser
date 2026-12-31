@@ -18,7 +18,7 @@ const (
 )
 
 // configureHTTPRouter registers all API, public, and static routes.
-func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
+func configureHTTPRouter(router, api, publicRoutes, internalShareAPI *http.ServeMux) {
 	registerShadowRegressionSink()
 	if state.WorkspacesEnabled() {
 		if store, err := state.Workspaces(); err == nil {
@@ -42,7 +42,7 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 
 	// health routes
 	api.HandleFunc("GET /health", healthHandler)
-	publicApi.HandleFunc("GET /health", healthHandler)
+	internalShareAPI.HandleFunc("GET /health", healthHandler)
 
 	// ========================================
 	// User Routes - /api/users/ (with public routes)
@@ -52,7 +52,7 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	api.HandleFunc("PATCH /users", withUser(userPatchHandler))
 	api.HandleFunc("PATCH /users/pinned-items", withUser(userPatchPinnedItemsHandler))
 	api.HandleFunc("DELETE /users", withSelfOrAdmin(userDeleteHandler))
-	publicApi.HandleFunc("GET /users", withUser(userGetHandler))
+	internalShareAPI.HandleFunc("GET /users", withUser(userGetHandler))
 
 	// ========================================
 	// Auth Routes - /api/auth/
@@ -95,22 +95,22 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	api.HandleFunc("GET /resources/preview", withTimeout(time30s, withUserHelper(previewHandler)))
 	api.HandleFunc("GET /resources/preview/text", withTimeout(time30s, withUserHelper(textPreviewHandler)))
 	api.HandleFunc("POST /resources/pause", withUser(resourcePauseHandler))
-	publicApi.HandleFunc("GET /resources", withHashFile(publicGetResourceHandler))
-	publicApi.HandleFunc("GET /resources/items", withHashFile(publicItemsGetHandler))
-	publicApi.HandleFunc("POST /resources", withHashFile(publicUploadHandler))
-	publicApi.HandleFunc("PUT /resources", withHashFile(publicPutHandler))
-	publicApi.HandleFunc("DELETE /resources", withHashFile(publicDeleteHandler))
-	publicApi.HandleFunc("DELETE /resources/bulk", withHashFile(publicBulkDeleteHandler))
-	publicApi.HandleFunc("PATCH /resources", withHashFile(publicPatchHandler))
-	publicApi.HandleFunc("GET /resources/download", withHashFile(publicDownloadHandler))
-	publicApi.HandleFunc("POST /resources/view-token", withHashFile(viewTokenHandler))
-	publicApi.HandleFunc("GET /resources/view", withTimeout(time60s, withHashFileHelper(PublicViewHandler)))
-	publicApi.HandleFunc("GET /resources/preview", withTimeout(time30s, withHashFileHelper(publicPreviewHandler)))
-	publicApi.HandleFunc("GET /resources/preview/text", withTimeout(time30s, withHashFileHelper(publicTextPreviewHandler)))
-	publicApi.HandleFunc("POST /resources/pause", withHashFile(PublicPauseHandler))
+	internalShareAPI.HandleFunc("GET /resources", withHashFile(publicGetResourceHandler))
+	internalShareAPI.HandleFunc("GET /resources/items", withHashFile(publicItemsGetHandler))
+	internalShareAPI.HandleFunc("POST /resources", withHashFile(publicUploadHandler))
+	internalShareAPI.HandleFunc("PUT /resources", withHashFile(publicPutHandler))
+	internalShareAPI.HandleFunc("DELETE /resources", withHashFile(publicDeleteHandler))
+	internalShareAPI.HandleFunc("DELETE /resources/bulk", withHashFile(publicBulkDeleteHandler))
+	internalShareAPI.HandleFunc("PATCH /resources", withHashFile(publicPatchHandler))
+	internalShareAPI.HandleFunc("GET /resources/download", withHashFile(publicDownloadHandler))
+	internalShareAPI.HandleFunc("POST /resources/view-token", withHashFile(viewTokenHandler))
+	internalShareAPI.HandleFunc("GET /resources/view", withTimeout(time60s, withHashFileHelper(PublicViewHandler)))
+	internalShareAPI.HandleFunc("GET /resources/preview", withTimeout(time30s, withHashFileHelper(publicPreviewHandler)))
+	internalShareAPI.HandleFunc("GET /resources/preview/text", withTimeout(time30s, withHashFileHelper(publicTextPreviewHandler)))
+	internalShareAPI.HandleFunc("POST /resources/pause", withHashFile(PublicPauseHandler))
 	// Legacy routes (backwards compatibility)
 	api.HandleFunc("GET /raw", withUser(downloadHandler))
-	publicApi.HandleFunc("GET /raw", withHashFile(publicDownloadHandler))
+	internalShareAPI.HandleFunc("GET /raw", withHashFile(publicDownloadHandler))
 
 	// ========================================
 	// Access Routes - /api/access/
@@ -134,9 +134,9 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	api.HandleFunc("POST /share", withPermShare(sharePostHandler))
 	api.HandleFunc("PATCH /share", withPermShare(sharePatchHandler))
 	api.HandleFunc("DELETE /share", withPermShare(shareDeleteHandler))
-	publicApi.HandleFunc("GET /share/info", withOrWithoutUser(shareInfoHandler))
-	publicApi.HandleFunc("PATCH /share/pinned-items", withPermShare(sharePatchPinnedItemsHandler))
-	publicApi.HandleFunc("GET /share/image", withHashFile(getShareImage))
+	internalShareAPI.HandleFunc("GET /share/info", withOrWithoutUser(shareInfoHandler))
+	internalShareAPI.HandleFunc("PATCH /share/pinned-items", withPermShare(sharePatchPinnedItemsHandler))
+	internalShareAPI.HandleFunc("GET /share/image", withHashFile(getShareImage))
 
 	// ========================================
 	// Settings Routes - /api/settings/
@@ -162,12 +162,12 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	api.HandleFunc("PATCH /settings/share-defaults", withTimeout(time5s, withAdminHelper(settingsShareDefaultsPatchHandler)))
 	api.HandleFunc("GET /settings/media", withTimeout(time5s, withUserHelper(settingsMediaGetHandler)))
 	api.HandleFunc("PATCH /settings/media", withTimeout(time5s, withAdminHelper(settingsMediaPatchHandler)))
-	publicApi.HandleFunc("GET /settings/sidebar-link-defaults", withTimeout(time5s, withUserHelper(settingsSidebarLinkDefaultsGetHandler)))
+	internalShareAPI.HandleFunc("GET /settings/sidebar-link-defaults", withTimeout(time5s, withUserHelper(settingsSidebarLinkDefaultsGetHandler)))
 	api.HandleFunc("GET /settings/tool-access-defaults", withTimeout(time5s, withUserHelper(settingsToolAccessDefaultsGetHandler)))
 	api.HandleFunc("PATCH /settings/tool-access-defaults", withTimeout(time5s, withAdminHelper(settingsToolAccessDefaultsPatchHandler)))
-	publicApi.HandleFunc("GET /settings/tool-access-defaults", withTimeout(time5s, withUserHelper(settingsToolAccessDefaultsGetHandler)))
-	publicApi.HandleFunc("GET /settings/user-defaults", withTimeout(time5s, withUserHelper(settingsUserDefaultsGetHandler)))
-	publicApi.HandleFunc("GET /settings/share-defaults", withTimeout(time5s, withUserHelper(settingsShareDefaultsGetHandler)))
+	internalShareAPI.HandleFunc("GET /settings/tool-access-defaults", withTimeout(time5s, withUserHelper(settingsToolAccessDefaultsGetHandler)))
+	internalShareAPI.HandleFunc("GET /settings/user-defaults", withTimeout(time5s, withUserHelper(settingsUserDefaultsGetHandler)))
+	internalShareAPI.HandleFunc("GET /settings/share-defaults", withTimeout(time5s, withUserHelper(settingsShareDefaultsGetHandler)))
 
 	// ========================================
 	// Quota Routes - /api/quotas/
@@ -203,10 +203,10 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	api.HandleFunc("GET /media/transcode/sessions/{id}/index.m3u8", withUser(transcodePlaylistHandler))
 	api.HandleFunc("GET /media/transcode/sessions/{id}/init.m4s", withUser(transcodeInitHandler))
 	api.HandleFunc("GET /media/transcode/sessions/{id}/seg/{name}", withUser(transcodeSegmentHandler))
-	publicApi.HandleFunc("GET /media/subtitles", withTimeout(time60s, withHashFileHelper(publicSubtitlesHandler)))
-	publicApi.HandleFunc("GET /media/metadata", withTimeout(time60s, withHashFileHelper(publicMetadataHandler)))
-	publicApi.HandleFunc("GET /media/lyrics", withTimeout(time60s, withHashFileHelper(publicLyricsHandler)))
-	publicApi.HandleFunc("GET /media/stream", withTimeout(time60s, withHashFileHelper(publicStreamHandler)))
+	internalShareAPI.HandleFunc("GET /media/subtitles", withTimeout(time60s, withHashFileHelper(publicSubtitlesHandler)))
+	internalShareAPI.HandleFunc("GET /media/metadata", withTimeout(time60s, withHashFileHelper(publicMetadataHandler)))
+	internalShareAPI.HandleFunc("GET /media/lyrics", withTimeout(time60s, withHashFileHelper(publicLyricsHandler)))
+	internalShareAPI.HandleFunc("GET /media/stream", withTimeout(time60s, withHashFileHelper(publicStreamHandler)))
 
 	// ========================================
 	// OnlyOffice Routes - /api/office/ (with public routes)
@@ -214,9 +214,9 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	api.HandleFunc("GET /office/config", withUser(onlyofficeClientConfigGetHandler))
 	api.HandleFunc("POST /office/callback", withUser(onlyofficeCallbackHandler))
 	api.HandleFunc("GET /office/callback", withUser(onlyofficeCallbackHandler))
-	publicApi.HandleFunc("POST /office/callback", withHashFile(onlyofficeCallbackHandler))
-	publicApi.HandleFunc("GET /office/callback", withHashFile(onlyofficeCallbackHandler))
-	publicApi.HandleFunc("GET /office/config", withHashFile(onlyofficeClientConfigGetHandler))
+	internalShareAPI.HandleFunc("POST /office/callback", withHashFile(onlyofficeCallbackHandler))
+	internalShareAPI.HandleFunc("GET /office/callback", withHashFile(onlyofficeCallbackHandler))
+	internalShareAPI.HandleFunc("GET /office/config", withHashFile(onlyofficeClientConfigGetHandler))
 
 	// ========================================
 	// WOPI Routes - /api/wopi/ (session for the SPA)
@@ -234,8 +234,13 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 		api.HandleFunc("GET /mock-data", mockData)
 	}
 
-	// Mount public API
-	publicRoutes.Handle("/api/", http.StripPrefix("/api", publicApi))
+	// Keep the entire legacy share API behind Access, even without Team Spaces.
+	internalPath := settings.Config.Http.BaseURL + "internal"
+	router.Handle(internalPath+"/api/", http.StripPrefix(internalPath+"/api", internalShareAPI))
+	router.Handle("GET "+internalPath+"/static/", http.StripPrefix(internalPath, http.HandlerFunc(staticAssetHandler)))
+	if state.WorkspacesEnabled() {
+		registerPublicFiles(publicRoutes)
+	}
 
 	// ========================================
 	// Configure Main Router
@@ -269,10 +274,6 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	router.HandleFunc("GET "+wopiFilePath+"/contents", withWopiToken(wopiGetFileHandler))
 	router.HandleFunc("POST "+wopiFilePath+"/contents", withWopiToken(wopiPutFileHandler))
 
-	publicRoutes.HandleFunc("GET /share/", withOrWithoutUser(indexHandler))
-
-	// Static assets
-	publicRoutes.Handle("GET /static/", http.HandlerFunc(staticAssetHandler))
 	router.HandleFunc("GET /favicon.svg", http.HandlerFunc(staticAssetHandler))
 
 	// Index and utility routes

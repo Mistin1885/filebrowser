@@ -261,6 +261,26 @@ func TestPersonalDefaultQuotaOnlyAppliesOnAccountCreation(t *testing.T) {
 	assertQuota(second, 2000)
 }
 
+func TestUsageShowsGitHubHandle(t *testing.T) {
+	_, admin, _, _, _ := workspaceFixture(t)
+	admin.Permissions.Admin = true
+	user := users.User{FrontendUser: users.FrontendUser{Username: "legacy@example.test", LoginMethod: users.LoginMethodCloudflare}, GitHubUsername: "verified-handle", CloudflareIdentity: "fixture"}
+	if err := state.CreateUser(&user, ""); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := state.GetUserByUsername(user.Username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range []string{"?kind=personal", "?space=personal/" + strconv.FormatUint(stored.ID, 10)} {
+		w := httptest.NewRecorder()
+		status, err := workspaceUsageHandler(w, httptest.NewRequest("GET", "/workspaces/usage"+query, nil), &Context{User: admin})
+		if err != nil || status != 200 || !strings.Contains(w.Body.String(), "verified-handle") || strings.Contains(w.Body.String(), "legacy@example.test") {
+			t.Fatal(status, err, w.Body.String())
+		}
+	}
+}
+
 func TestUsageAdminPaginationAndMetadataBoundary(t *testing.T) {
 	root, manager, _, _, _ := workspaceFixture(t)
 	manager.Permissions.Admin = true

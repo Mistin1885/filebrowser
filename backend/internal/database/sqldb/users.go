@@ -16,6 +16,7 @@ import (
 type UserData struct {
 	Password           string `json:"password,omitempty"`
 	CloudflareIdentity string `json:"cloudflareIdentity,omitempty"`
+	GitHubEmail        string `json:"githubEmail,omitempty"`
 	GitHubUsername     string `json:"githubUsername,omitempty"`
 	// BackendScopes: persisted source access (Name = backend path). JSON key "scopes" is historical on-disk.
 	BackendScopes            []users.BackendScope                   `json:"backendScopes"`
@@ -93,6 +94,7 @@ func finishUserLoad(user *users.User, userDataJSON []byte) error {
 	}
 	user.Password = userData.Password
 	user.CloudflareIdentity = userData.CloudflareIdentity
+	user.GitHubEmail = userData.GitHubEmail
 	user.GitHubUsername = userData.GitHubUsername
 	user.BackendScopes = userData.BackendScopes
 	user.Tokens = userData.Tokens
@@ -168,6 +170,7 @@ func userDataForPersist(user *users.User) UserData {
 		LoginMethod:              user.LoginMethod,
 		CloudflareIdentity:       user.CloudflareIdentity,
 		GitHubUsername:           user.GitHubUsername,
+		GitHubEmail:              user.GitHubEmail,
 		OtpEnabled:               user.OtpEnabled,
 		Version:                  user.Version,
 		ShowFirstLogin:           user.ShowFirstLogin,

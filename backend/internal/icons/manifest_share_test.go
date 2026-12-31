@@ -4,12 +4,12 @@ import "testing"
 
 func TestShareRootFromStartURL(t *testing.T) {
 	baseURL := "/testing/"
-	startURL := "/testing/public/share/abc123XYZ-_/"
+	startURL := "/testing/internal/share/abc123XYZ-_/"
 	shareRoot, normalizedStart, ok := ShareRootFromStartURL(baseURL, startURL)
 	if !ok {
 		t.Fatal("expected valid share start URL")
 	}
-	if shareRoot != "/testing/public/share/abc123XYZ-_/" {
+	if shareRoot != "/testing/internal/share/abc123XYZ-_/" {
 		t.Fatalf("unexpected share root: %q", shareRoot)
 	}
 	if normalizedStart != startURL {
@@ -19,7 +19,7 @@ func TestShareRootFromStartURL(t *testing.T) {
 
 func TestShareRootFromStartURLRejectsTraversal(t *testing.T) {
 	baseURL := "/testing/"
-	startURL := "/testing/public/share/abc123XYZ-_/../secret/"
+	startURL := "/testing/internal/share/abc123XYZ-_/../secret/"
 	_, _, ok := ShareRootFromStartURL(baseURL, startURL)
 	if ok {
 		t.Fatal("expected traversal path to be rejected")
@@ -29,8 +29,8 @@ func TestShareRootFromStartURLRejectsTraversal(t *testing.T) {
 func TestShareHashFromHTTPPath(t *testing.T) {
 	baseURL := "/testing/"
 	paths := []string{
-		"/testing/public/share/hash1234567890abcdef/",
-		"/public/share/hash1234567890abcdef/files",
+		"/testing/internal/share/hash1234567890abcdef/",
+		"/internal/share/hash1234567890abcdef/files",
 	}
 	for _, path := range paths {
 		hash := ShareHashFromHTTPPath(path, baseURL)
@@ -59,17 +59,17 @@ func TestManifestForShare(t *testing.T) {
 
 	manifest, ok := ManifestForShare(
 		"/testing/",
-		"/testing/public/share/hash1234567890abcdef/",
+		"/testing/internal/share/hash1234567890abcdef/",
 		"My Share",
 		"Shared files",
 	)
 	if !ok {
 		t.Fatal("expected share manifest")
 	}
-	if manifest.StartURL != "/testing/public/share/hash1234567890abcdef/" {
+	if manifest.StartURL != "/testing/internal/share/hash1234567890abcdef/" {
 		t.Fatalf("unexpected start_url: %q", manifest.StartURL)
 	}
-	if manifest.Scope != "/testing/public/share/hash1234567890abcdef/" {
+	if manifest.Scope != "/testing/internal/share/hash1234567890abcdef/" {
 		t.Fatalf("unexpected scope: %q", manifest.Scope)
 	}
 	if manifest.Name != "My Share" {
@@ -89,7 +89,7 @@ func TestManifestForShareTruncatesLongName(t *testing.T) {
 	want := "Shared files - quarterly backu"
 	manifest, ok := ManifestForShare(
 		"/testing/",
-		"/testing/public/share/hash1234567890abcdef/",
+		"/testing/internal/share/hash1234567890abcdef/",
 		longName,
 		"",
 	)

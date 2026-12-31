@@ -41,6 +41,12 @@ func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCr
 		return http.StatusForbidden, err
 	}
 	sharedefaults.ApplyEnforcedDefaults(editable, defaults, enforced)
+	if editable.PublicLink && ((enforced.DisableAnonymous && defaults.DisableAnonymous) ||
+		(enforced.AllowedUsernames && len(defaults.AllowedUsernames) > 0) ||
+		(enforced.PerUserDownloadLimit && defaults.PerUserDownloadLimit) ||
+		(enforced.ShareType && defaults.ShareType == "upload")) {
+		return http.StatusForbidden, fmt.Errorf("public links conflict with enforced sharing policy")
+	}
 	return 0, nil
 }
 
@@ -314,6 +320,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		mergedEditable, mergeErr := sharedefaults.MergeEditableUpdate(share.EditableFromShare(&beforeShare), bodyBytes)
 		if mergeErr != nil {
 			return http.StatusBadRequest, mergeErr
+		}
+		if mergedEditable.PublicLink != beforeShare.PublicLink {
+			return http.StatusBadRequest, fmt.Errorf("create a new link to change its audience")
 		}
 		req.ShareEditable = mergedEditable
 		if req.Expires != "" {
@@ -612,6 +621,9 @@ func shareDirectDownloadHandler(w http.ResponseWriter, r *http.Request, d *Conte
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
+	if !link.PublicLink {
+		response.URL = strings.Replace(response.URL, "/public/api/", "/internal/api/", 1)
+	}
 	return RenderJSON(w, r, response)
 }
 
@@ -703,7 +715,8 @@ func shareInfoHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		return http.StatusForbidden, err
 	}
 	frontendShareInfo := shareInfo.FrontendShareInfo
-	frontendShareInfo.ShareURL = ShareURLFromRequest(r, share.PresentedHash(&shareInfo), false, shareInfo.HasPassword())
+	host, scheme := shareURLParams(r)
+	frontendShareInfo.ShareURL = shareInfo.LinkURL(host, scheme, false)
 	frontendShareInfo.BannerUrl = shareInfo.BannerURL()
 	frontendShareInfo.FaviconUrl = shareInfo.FaviconURL()
 	filtered := make([]users.SidebarLink, 0, len(frontendShareInfo.SidebarLinks))

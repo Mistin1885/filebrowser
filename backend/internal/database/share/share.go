@@ -6,6 +6,7 @@ import (
 
 // FrontendShareInfo is share presentation and behavior for visitors (stored in share_settings JSON).
 type FrontendShareInfo struct {
+	PublicLink           bool                `json:"publicLink,omitempty"`
 	ShareTheme           string              `json:"shareTheme,omitempty"`
 	DisableAnonymous     bool                `json:"disableAnonymous,omitempty"`
 	DisableThumbnails    bool                `json:"disableThumbnails,omitempty"`

@@ -36,7 +36,10 @@ func ApplyDefaultsToEditable(editable *share.ShareEditable, defaults settings.Sh
 	if err := json.Unmarshal(mergedBytes, &merged); err != nil {
 		return
 	}
+	// Audience and workspace groups are per-link decisions, never template defaults.
+	publicLink, groups := editable.PublicLink, editable.AllowedGroupIDs
 	*editable = DefaultsToEditable(merged)
+	editable.PublicLink, editable.AllowedGroupIDs = publicLink, groups
 }
 
 // ApplyEnforcedDefaults overwrites enforced fields on editable from the defaults template.
@@ -64,7 +67,10 @@ func ApplyEnforcedDefaults(editable *share.ShareEditable, defaults settings.Shar
 	if err := json.Unmarshal(mergedBytes, &merged); err != nil {
 		return
 	}
+	// Audience and workspace groups are per-link decisions, never template defaults.
+	publicLink, groups := editable.PublicLink, editable.AllowedGroupIDs
 	*editable = DefaultsToEditable(merged)
+	editable.PublicLink, editable.AllowedGroupIDs = publicLink, groups
 }
 
 // ValidateEditableNotEnforced rejects requests where enforced fields differ from the defaults template.

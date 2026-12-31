@@ -291,6 +291,16 @@ func cloudflareLoginHandler(w http.ResponseWriter, r *http.Request, _ *Context) 
 		logger.Errorf("Cloudflare account provisioning failed: %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("could not provision Cloudflare account")
 	}
+	var claims struct {
+		Email string `json:"email"`
+	}
+	if token.Claims(&claims) == nil && claims.Email != "" && claims.Email != user.GitHubEmail {
+		updated := *user
+		updated.GitHubEmail = claims.Email
+		if err := state.UpdateUser(&updated, "", "GitHubEmail"); err != nil {
+			return http.StatusInternalServerError, fmt.Errorf("could not save verified email")
+		}
+	}
 	status, err := printToken(w, r, user, "")
 	if err == nil && status == 0 {
 		activity.RecordLogin(r, user)

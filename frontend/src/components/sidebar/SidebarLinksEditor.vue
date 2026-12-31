@@ -648,8 +648,8 @@ export default {
       }));
     },
     shareTargetOptions() {
-      return this.availableShares.map((share) => ({
-        value: `/public/share/${share.hash}`,
+      return this.availableShares.filter(share => !share.publicLink).map((share) => ({
+        value: `/internal/share/${share.hash}`,
         label: `${share.hash} ${this.$t("general.of")} ${share.path}`,
       }));
     },
@@ -925,21 +925,21 @@ export default {
     },
     getIconClass,
     getShareHash(target) {
-      // Extract hash from /public/share/<hash> or /public/share/<hash>/path
+      // Extract hash from /internal/share/<hash> or /internal/share/<hash>/path
       if (!target) return '';
       const parts = target.split('/');
       // parts: ['', 'public', 'share', '<hash>', ...subpath]
-      if (parts.length >= 4 && parts[1] === 'public' && parts[2] === 'share') {
+      if (parts.length >= 4 && parts[1] === 'internal' && parts[2] === 'share') {
         return parts[3];
       }
       return '';
     },
     getShareSubpath(target) {
-      // Extract subpath from /public/share/<hash>/subpath
+      // Extract subpath from /internal/share/<hash>/subpath
       if (!target) return '/';
       const parts = target.split('/');
       // parts: ['', 'public', 'share', '<hash>', ...subpath]
-      if (parts.length >= 4 && parts[1] === 'public' && parts[2] === 'share') {
+      if (parts.length >= 4 && parts[1] === 'internal' && parts[2] === 'share') {
         return parts.length > 4 ? `/${parts.slice(4).join('/')}` : '/';
       }
       return '/';
@@ -1150,7 +1150,7 @@ export default {
         // Update target with new subpath
         const hash = this.getShareHash(this.newLink.target);
         const subpath = this.tempSelectedPath === '/' ? '' : this.tempSelectedPath;
-        this.newLink.target = `/public/share/${hash}${subpath}`;
+        this.newLink.target = `/internal/share/${hash}${subpath}`;
       }
       this.isSelectingPath = false;
     },
@@ -1233,7 +1233,7 @@ export default {
         linkData.target = this.newLink.sourcePath || '/';
         linkData.sourceName = this.newLink.sourceName;
       } else if (this.newLink.category === "share") {
-        // For shares: target is already the full path /public/share/<hash>/<subpath>
+        // For shares: target is already the full path /internal/share/<hash>/<subpath>
         linkData.target = this.newLink.target;
       } else if (this.newLink.category === "tool") {
         linkData.target = this.newLink.target;

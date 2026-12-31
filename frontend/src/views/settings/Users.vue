@@ -45,6 +45,7 @@
       :aria-label="$t('general.users')"
       :loading="loading"
     >
+      <template #cell-email="{ row }">{{ row.email || "—" }}</template>
       <template #cell-username="{ row }">{{ row.displayName || row.username }}</template>
       <template #cell-loginMethod="{ row }">
         {{ row.loginMethod === "cloudflare" ? "GitHub" : row.loginMethod }}
@@ -130,6 +131,7 @@ export default {
           sortable: true,
           sortFn: (a, b) => (a.displayName || a.username).localeCompare(b.displayName || b.username),
         },
+        ...(this.isAdmin ? [{ key: "email", label: "Email", sortable: true }] : []),
         {
           key: "loginMethod",
           label: this.$t("settings.loginMethod"),

@@ -51,26 +51,13 @@ const routes: RouteRecordRaw[] = [
     component: Login,
   },
   {
-    path: "/share",
+    path: "/internal/share",
+    meta: globalVars.workspaceShares ? { requiresAuth: true } : { optionalAuth: true },
     component: Layout,
     children: [
       {
         path: ":path*",
         name: "Share",
-        component: Files,
-      },
-    ],
-  },
-  {
-    path: "/public",
-    component: Layout,
-    meta: {
-      optionalAuth: true,
-    },
-    children: [
-      {
-        path: ":path*",
-        name: "PublicShare",
         component: Files,
       },
     ],
@@ -219,6 +206,10 @@ router.beforeResolve(async (to, from) => {
   mutations.setPreviewSource("");
 
   const title = titles()[to.name as string] || String(to.name || '');
+  if (to.path.startsWith("/public/")) {
+    window.location.assign(globalVars.baseURL + to.fullPath.slice(1));
+    return false;
+  }
   document.title = `${globalVars.name} - ${title}`;
   mutations.setRoute(to);
 
@@ -226,7 +217,7 @@ router.beforeResolve(async (to, from) => {
     to.matched.some((record) => record.meta.requiresAuth) ||
     to.matched.some((record) => record.meta.optionalAuth)
   ) {
-    const isPublicRoute = to.path.startsWith("/public");
+    const isPublicRoute = !!to.meta.optionalAuth;
     if (state.user?.username) {
       // do nothing, user is already set
     } else {

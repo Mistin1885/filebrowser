@@ -5,7 +5,7 @@ const { stateMock, globalVarsMock } = vi.hoisted(() => ({
     user: { username: '', darkMode: true },
     shareInfo: null,
     disableEventThemes: false,
-    route: { path: '/public/share/abc' },
+    route: { path: '/internal/share/abc' },
   },
   globalVarsMock: { darkMode: false, noAuth: false, eventBasedThemes: false, singleClick: false },
 }));

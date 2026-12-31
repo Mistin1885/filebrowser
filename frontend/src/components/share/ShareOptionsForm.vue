@@ -209,7 +209,7 @@
           @update:model-value="setField('quickDownload', $event)"
           @update:enforced="(v) => emitEnforced('quickDownload', v)"
         />
-        <ToggleSwitch
+        <ToggleSwitch v-if="!workspaceLink"
           class="item"
           :model-value="modelValue.disableAnonymous"
           :name="$t('share.disableAnonymous')"
@@ -223,7 +223,7 @@
           @update:model-value="setField('disableAnonymous', $event)"
           @update:enforced="(v) => emitEnforced('disableAnonymous', v)"
         />
-        <ToggleSwitch
+        <ToggleSwitch v-if="!workspaceLink"
           class="item"
           :model-value="modelValue.enableAllowedUsernames"
           :name="$t('share.enableAllowedUsernames')"
@@ -232,7 +232,7 @@
           @update:model-value="setField('enableAllowedUsernames', $event)"
         />
 
-        <div v-if="modelValue.enableAllowedUsernames" class="item">
+        <div v-if="!workspaceLink && modelValue.enableAllowedUsernames" class="item">
           <div
             class="preference-field-block"
             :class="{ 'preference-field-block--enforceable': enforceable }"
@@ -418,7 +418,7 @@
           @update:model-value="setField('perUserDownloadLimit', $event)"
           @update:enforced="(v) => emitEnforced('perUserDownloadLimit', v)"
         />
-        <ToggleSwitch
+        <ToggleSwitch v-if="!workspaceLink"
           class="item"
           :model-value="modelValue.disableLoginOption"
           :name="$t('share.disableLoginOption')"
@@ -685,6 +685,7 @@ export default {
     ProfileEnforceSwitch,
   },
   props: {
+    workspaceLink: Boolean,
     modelValue: {
       type: Object,
       required: true,

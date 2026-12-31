@@ -104,7 +104,7 @@ export function getApiPath(path, params = {}, skipEncode = false, isPublic = fal
   if (!isPublic && (state.user?.teamSpaces || new URLSearchParams(window.location.search).has("workspace"))) {
     params = { workspace: new URLSearchParams(window.location.search).get("workspace") || "personal", ...params };
   }
-  const prefix = isPublic ? "public/api/" : "api/";
+  const prefix = isPublic ? "internal/api/" : "api/";
   path = `${globalVars.baseURL}${prefix}${path}`;
 
   const entries = Object.entries(params);
@@ -254,7 +254,7 @@ export function buildItemUrl(source, path, includeBaseURL = false) {
   const encodedItemPath = encodePath(path);
   let urlPath;
   if (getters.isShare()) {
-    urlPath = `public/share/${state.shareInfo.hash}/${encodedItemPath}`;
+    urlPath = `internal/share/${state.shareInfo.hash}/${encodedItemPath}`;
   } else {
     urlPath = `files/${encodeURIComponent(source)}/${encodedItemPath}`;
   }
@@ -305,7 +305,7 @@ export function goToItem(source, path, previousHistoryItem, newTab = false, isSh
   const newPath = encodedPath(path);
   let fullPath;
   if (isShare) {
-    fullPath = `/public/share/${encodeURIComponent(source)}${newPath}`;
+    fullPath = `/internal/share/${encodeURIComponent(source)}${newPath}`;
   } else {
     fullPath = `/files/${encodeURIComponent(source)}${newPath}`;
   }

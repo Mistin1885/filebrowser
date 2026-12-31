@@ -26,9 +26,9 @@
             <h4>{{ $t('usage.storageQuota') }}</h4>
             <div v-for="(quota, index) in entry.quotas" :key="index" class="policy-value">
               <span>{{ size(quota.usedBytes || 0) }} / {{ size(quota.limitBytes) }}</span>
-              <small>{{ quota.unavailableOwner ? $t('usage.unknownQuotaOwner') : quota.username || $t('usage.sharedQuota') }}</small>
+              <small>{{ quota.unavailableOwner ? $t('usage.unknownQuotaOwner') : quota.displayName || quota.username || $t('usage.sharedQuota') }}</small>
               <small v-if="quota.measurementStatus === 'accounted_fallback'">{{ $t('quotas.accountedFallback') }}</small>
-              <button v-if="!entry.inherited && !quota.unavailableOwner" type="button" class="button button--flat button--blue" @click="editQuota(entry, quota.username)">
+              <button v-if="!entry.inherited && !quota.unavailableOwner" type="button" class="button button--flat button--blue" @click="editQuota(entry, quota.username, quota.displayName)">
                 {{ $t('general.edit') }}
               </button>
             </div>
@@ -124,10 +124,10 @@ export default {
         spaceName: this.report.spaceName,
       };
     },
-    editQuota(entry, username) {
+    editQuota(entry, username, displayName) {
       mutations.showPrompt({
         name: 'Quota',
-        props: { ...this.policyProps(entry), item: { path: entry.path }, source: this.report.source, username },
+        props: { ...this.policyProps(entry), item: { path: entry.path }, source: this.report.source, username, displayName },
       });
     },
     editAccess(entry) {

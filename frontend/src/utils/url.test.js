@@ -106,9 +106,9 @@ describe('getApiPath default without encode', () => {
 describe('getApiPath public', () => {
   it('url prefix', () => {
     const tests = [
-      {input: "resources", expected: "/files/public/api/resources",},
-      {input: "office/config", expected: "/files/public/api/office/config",},
-      {input: "office/callback", expected: "/files/public/api/office/callback",},
+      {input: "resources", expected: "/files/internal/api/resources",},
+      {input: "office/config", expected: "/files/internal/api/office/config",},
+      {input: "office/callback", expected: "/files/internal/api/office/callback",},
     ]
     for (const test of tests) {
       expect(getPublicApiPath(test.input)).toEqual(test.expected);
@@ -212,7 +212,7 @@ describe('workspace bootstrapping', () => {
     window.history.replaceState({}, '', '?workspace=team-42');
     try {
       expect(getApiPath('users', {username:'self'})).toEqual('/files/api/users?workspace=team-42&username=self');
-      expect(getPublicApiPath('share/info', {hash:'test'})).toEqual('/files/public/api/share/info?hash=test');
+      expect(getPublicApiPath('share/info', {hash:'test'})).toEqual('/files/internal/api/share/info?hash=test');
     } finally { window.history.replaceState({}, '', previous); }
   });
 });

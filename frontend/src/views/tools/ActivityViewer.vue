@@ -676,7 +676,7 @@ export default {
         { value: this.anonymousUsername, label: this.$t("general.anonymous") },
         ...this.users.map((user) => ({
           value: user.username,
-          label: user.username,
+          label: user.displayName || user.username,
         })),
       ];
     },

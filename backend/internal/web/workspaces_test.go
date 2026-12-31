@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
@@ -218,5 +219,147 @@ func TestWorkspaceRoleReplacesLegacyScopeButHonorsReadOnly(t *testing.T) {
 	caps, _ = scoped.FilePermsForSourcePath(root)
 	if caps.Create || caps.Modify || caps.Delete {
 		t.Fatal("source read-only policy bypassed", caps)
+	}
+}
+
+func TestPublicFileIsolation(t *testing.T) {
+	root, owner, member, _, group := workspaceFixture(t)
+	id := "team-" + group.ID
+	scoped, err := scopedWorkspaceUser(owner, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/teams/" + group.ID + "/report.txt"
+	if err = os.WriteFile(filepath.Join(root, path), []byte("report"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	routes := http.NewServeMux()
+	registerPublicFiles(routes)
+	token := testSessionToken(t, member, time.Hour)
+	for _, public := range []bool{false, true} {
+		hash := fmt.Sprintf("test-file-%v", public)
+		link := share.Share{UserID: owner.ID, SourcePath: root, ShareColumns: share.ShareColumns{Path: path, Hash: hash}}
+		link.PublicLink = public
+		link.AllowCreate, link.AllowModify, link.AllowDelete = true, true, true
+		if err = bindWorkspaceShare(&link, scoped, id); err != nil {
+			t.Fatal(err)
+		}
+		if public && (link.AllowCreate || link.AllowModify || link.AllowDelete || authorizeWorkspaceShare(member, &link) == nil) {
+			t.Fatal("public file has member permissions")
+		}
+		if err = state.CreateShare(&link); err != nil {
+			t.Fatal(err)
+		}
+		for _, action := range []string{"info", "view", "download"} {
+			for _, auth := range []bool{false, true} {
+				req := httptest.NewRequest("GET", "/api/resources/"+action+"?hash="+hash+"&file=/other.txt&inline=true", nil)
+				if auth {
+					req.Header.Set("Authorization", "Bearer "+token)
+				}
+				rec := httptest.NewRecorder()
+				routes.ServeHTTP(rec, req)
+				if !public && rec.Code != 404 {
+					t.Fatal("internal file exposed", rec.Code)
+				}
+				if public && (rec.Code != 200 || (action != "info" && rec.Body.String() != "report")) {
+					t.Fatal(action, rec.Code, rec.Body.String())
+				}
+				if public && action == "download" && !bytes.Contains([]byte(rec.Header().Get("Content-Disposition")), []byte("attachment")) {
+					t.Fatal("unexpected inline download")
+				}
+			}
+		}
+	}
+	for _, method := range []string{"POST", "PUT", "DELETE", "PATCH"} {
+		req := httptest.NewRequest(method, "/api/resources?hash=test-file-true", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		routes.ServeHTTP(rec, req)
+		if rec.Code < 400 {
+			t.Fatal(method, rec.Code)
+		}
+	}
+}
+
+func TestWorkspaceShareCreationAudience(t *testing.T) {
+	root, owner, recipient, _, _ := workspaceFixture(t)
+	user, err := scopedWorkspaceUser(owner, "personal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, _, _ := workspaceScope(owner, "personal")
+	if err = os.WriteFile(filepath.Join(root, scope, "a.txt"), []byte("data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"internal", "public"} {
+		body := fmt.Sprintf(`{"source":"Files","path":"/a.txt","publicLink":%t,"allowedUsernames":[%q],"allowModify":true}`, mode == "public", recipient.Username)
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("POST", "/share?workspace=personal", bytes.NewBufferString(body))
+		status, err := sharePostHandler(rec, req, &Context{User: user})
+		if err != nil || status != 200 {
+			t.Fatal(status, err)
+		}
+		var result share.ShareFrontend
+		if err = json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains([]byte(result.ShareURL), []byte("/"+mode+"/share/")) || !bytes.Contains([]byte(result.DownloadURL), []byte("/"+mode+"/api/")) {
+			t.Fatal(result.ShareURL, result.DownloadURL)
+		}
+		stored, err := state.GetShare(result.Hash)
+		if err != nil || stored.PublicLink != (mode == "public") {
+			t.Fatal("wrong audience", err)
+		}
+		if stored.PublicLink && (stored.AllowModify || len(stored.RecipientIDs) != 0) {
+			t.Fatal("unexpected public permissions")
+		}
+		if !stored.PublicLink && authorizeWorkspaceShare(recipient, &stored) != nil {
+			t.Fatal("recipient lost access")
+		}
+	}
+}
+
+func TestPublicNamespace(t *testing.T) {
+	_, owner, _, _, _ := workspaceFixture(t)
+	settings.Config.Http.BaseURL = "/"
+	previous := assetFs
+	t.Cleanup(func() { assetFs = previous })
+	assetFs = fstest.MapFS{
+		"guest/viewer.js":  {Data: []byte("guest")},
+		"guest/viewer.css": {Data: []byte("guest")},
+		"assets/member.js": {Data: []byte("member")},
+	}
+	token := testSessionToken(t, owner, time.Hour)
+	for _, enabled := range []string{"true", "false"} {
+		t.Setenv("FILEBROWSER_TEAM_SPACES", enabled)
+		mux := http.NewServeMux()
+		configureHTTPRouter(mux, http.NewServeMux(), http.NewServeMux(), http.NewServeMux())
+		get := func(path string) *httptest.ResponseRecorder {
+			req := httptest.NewRequest("GET", path, nil)
+			req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token})
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			return rec
+		}
+		for _, path := range []string{"api/users", "api/settings/share-defaults", "api/office/config", "api/share/info", "api/resources", "static/assets/member.js", "static/site.webmanifest", "static/loginIcon", "static/config.generated.yaml", "share/abc/other", "files/", "settings"} {
+			if rec := get("/public/" + path); rec.Code != 404 {
+				t.Fatalf("unexpected public route %s: %d", path, rec.Code)
+			}
+		}
+		if rec := get("/internal/static/assets/member.js"); rec.Body.String() != "member" {
+			t.Fatalf("member asset unavailable %d", rec.Code)
+		}
+		for _, path := range []string{"share/demo", "share/demo/", "static/viewer.js", "static/viewer.css"} {
+			rec := get("/public/" + path)
+			if enabled == "false" {
+				if rec.Code != 404 {
+					t.Fatal("unexpected guest routing")
+				}
+				continue
+			}
+			if rec.Code != 200 || bytes.Contains(rec.Body.Bytes(), []byte("app-config")) || rec.Header().Get("Set-Cookie") != "" {
+				t.Fatal(path, rec.Code, rec.Body.String())
+			}
+		}
 	}
 }

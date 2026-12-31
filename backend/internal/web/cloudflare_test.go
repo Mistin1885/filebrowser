@@ -195,6 +195,11 @@ func TestCloudflareGitHubLoginAndAccountManagement(t *testing.T) {
 		t.Fatal("Cloudflare login did not issue a Secure, HttpOnly cookie")
 	}
 	userData := request("GET", "/users?username=self", github, cloudSession, "", 200)
+	if strings.Contains(userData.Body.String(), "alice@example.test") ||
+		strings.Contains(request("GET", "/users", github, cloudSession, "", 200).Body.String(), "alice@example.test") ||
+		!strings.Contains(request("GET", "/users", "", admin, "", 200).Body.String(), `"email":"alice@example.test"`) {
+		t.Fatal("verified email must only be returned in the admin list")
+	}
 	var account users.User
 	if err := json.Unmarshal(userData.Body.Bytes(), &account); err != nil {
 		t.Fatal(err)

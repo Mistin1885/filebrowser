@@ -102,6 +102,20 @@ func workspaceUsageHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		space.Files, space.Trash = measured.Files, measured.Trash
 	}
 
+	accounts, err := state.GetAllUsers()
+	if err != nil {
+		return http.StatusInternalServerError, err
+	}
+	for _, account := range accounts {
+		if space := catalog["personal/"+strconv.FormatUint(account.ID, 10)]; space != nil {
+			space.Name = account.AccountName()
+		}
+	}
+	for _, space := range catalog {
+		if space.Kind == "personal" && space.Orphan {
+			space.Name = space.ID
+		}
+	}
 	totals := map[string]*workspaces.UsageNode{"personal": {}, "teams": {}, "trash": {}}
 	rows := []usageRow{}
 	pending := false

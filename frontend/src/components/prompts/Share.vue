@@ -45,9 +45,21 @@
           {{ $t('buttons.goToSource') }}
         </a>
       </div>
-      <p v-if="teamSpaces">{{ $t('workspaces.internalShare') }}</p>
+      <div v-if="teamSpaces">
+        <div v-if="!listing" class="preference-field-block">
+          <p>{{ $t('workspaces.audience') }}</p>
+          <ExpandDropdown
+            :model-value="publicLink ? 'public' : 'internal'"
+            :options="audienceOptions"
+            :aria-label="$t('workspaces.audience')"
+            :disabled="isEditMode || !!editingLink || audienceOptions.length === 1"
+            @update:model-value="publicLink = $event === 'public'"
+          />
+        </div>
+        <p v-if="!listing">{{ $t(publicLink ? 'workspaces.publicNotice' : 'workspaces.internalShare') }}</p>
+      </div>
       <p v-else> {{ $t('share.notice') }} </p>
-      <div v-if="teamSpaces && personalWorkspace && !listing" class="settings-items">
+      <div v-if="teamSpaces && !publicLink && personalWorkspace && !listing" class="settings-items">
         <label>{{ $t('workspaces.recipientUsers') }}<input class="input" v-model="allowedUsernames" :placeholder="$t('share.allowedUsernamesPlaceholder')" /></label>
         <label>{{ $t('workspaces.recipientGroups') }}<ExpandDropdown :model-value="allowedGroupIds" :options="recipientGroups" allow-multiple :aria-label="$t('workspaces.recipientGroups')" @update:model-value="allowedGroupIds=$event" /></label>
       </div>
@@ -67,6 +79,7 @@
           :aria-label="shareManagementLabel()"
           :loading="linksLoading"
         >
+          <template #cell-publicLink="{ row }">{{ $t(row.publicLink ? 'workspaces.public' : 'workspaces.internal') }}</template>
           <template #cell-expire="{ row }">
             <template v-if="row.expire !== 0">{{ humanTime(row.expire) }}</template>
             <template v-else>{{ $t("general.permanent") }}</template>
@@ -149,7 +162,7 @@
           </button>
         </div>
         <input v-else class="input" type="password" autocomplete="new-password" v-model.trim="password" />
-        <ShareOptionsForm
+        <ShareOptionsForm v-if="!publicLink" :workspace-link="teamSpaces"
           v-model="shareForm"
           :advanced-expanded="!!(link?.customHash || editingLink?.customHash)"
           :enforced="shareEnforced"
@@ -275,6 +288,7 @@ export default {
       originalCustomHash: "",
       pendingRefresh: false,
       listing: true,
+      publicLink: false,
       allowModify: false,
       disableDownload: false,
       allowDelete: false,
@@ -336,7 +350,16 @@ export default {
   },
   computed: {
     teamSpaces: () => !!state.user.teamSpaces,
-    personalWorkspace: () => selectedWorkspace() === "personal",
+    personalWorkspace() {
+      return (this.editingLink?.workspaceId || this.link?.workspaceId || selectedWorkspace()) === "personal";
+    },
+    audienceOptions() {
+      const options = [{ value: "internal", label: this.$t("workspaces.internal") }];
+      if (this.publicLink || (!this.item.isDir && this.item.type !== "directory")) {
+        options.push({ value: "public", label: this.$t("workspaces.public") });
+      }
+      return options;
+    },
     quotaLimitBytes() {
       if (!this.quotaEnabled) return 0;
       return bytesFromCustomAmount(this.quotaCustomAmount, this.quotaCustomUnit);
@@ -480,6 +503,7 @@ export default {
           sortable: true,
           align: "center",
         },
+        ...(state.user.teamSpaces ? [{ key: "publicLink", label: this.$t("workspaces.audience") }] : []),
         {
           key: "expire",
           label: this.$t("general.expiration"),
@@ -560,6 +584,7 @@ export default {
         if (isEditMode) {
           this.listing = false;
           // Check if path exists
+          this.publicLink = !!this.link.publicLink;
           this.pathExists = this.link.pathExists !== false;
           this.time = this.link.expire
             ? String(Math.round((new Date(this.link.expire * 1000).getTime() - Date.now()) / 3600000))
@@ -710,6 +735,7 @@ export default {
         }
         const isPermanent = !this.time || this.time === "0";
         const payload = {
+          publicLink: this.publicLink,
           workspaceId: this.editingLink?.workspaceId || this.link?.workspaceId || selectedWorkspace(),
           path: this.displayPath,
           source: this.displaySource,
@@ -783,6 +809,13 @@ export default {
           payload.enableOnlyOffice = false;
         }
 
+        if (this.publicLink) {
+          Object.assign(payload, {
+            allowedUsernames: [], allowedGroupIds: [], disableAnonymous: false,
+            allowModify: false, allowDelete: false, allowCreate: false, allowReplacements: false,
+            enableOnlyOffice: false, shareType: "normal", perUserDownloadLimit: false, sidebarLinks: [],
+          });
+        }
         await shareApi.create(payload);
 
         if (this.isEditMode) {
@@ -842,6 +875,7 @@ export default {
      */
     editLink(link) {
       this.listing = false;
+      this.publicLink = !!link.publicLink;
       this.time = link.expire
         ? String(Math.round((new Date(link.expire * 1000).getTime() - Date.now()) / 3600000))
         : "0";
@@ -948,6 +982,8 @@ export default {
       this.applyShareDefaultsFromPolicy();
     },
     populateDefaults() {
+      this.publicLink = false;
+      this.allowedGroupIds = [];
       this.applyShareDefaultsFromPolicy();
     },
     async applyShareDefaultsFromPolicy() {

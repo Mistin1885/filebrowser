@@ -501,9 +501,19 @@ func PrepSharesForFrontend(viewer *users.User, r *http.Request, publicHost, publ
 		if err != nil {
 			return ""
 		}
-		return u.Username
+		return u.AccountName()
 	}
 	out := share.PrepForFrontend(viewer, r, publicHost, publicScheme, ownerLookup, links...)
+	for i, link := range links {
+		if link.WorkspaceID != "" && len(link.RecipientIDs) > 0 {
+			out[i].AllowedUsernames = nil
+			for _, id := range link.RecipientIDs {
+				if name := ownerLookup(id); name != "" {
+					out[i].AllowedUsernames = append(out[i].AllowedUsernames, name)
+				}
+			}
+		}
+	}
 	// Presented hashes are aliases; quota counters are keyed by the internal hash.
 	internalHashes := make([]string, 0, len(links))
 	for _, l := range links {

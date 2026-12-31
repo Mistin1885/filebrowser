@@ -437,7 +437,7 @@ func RecordUserMutation(r *http.Request, actor *Actor, eventType activitydb.Even
 		return
 	}
 	details := activitydb.Details{
-		TargetUsername: target.Username,
+		TargetUsername: target.AccountName(),
 		Changes:        changes,
 	}
 	if eventType == activitydb.EventUserCreate {

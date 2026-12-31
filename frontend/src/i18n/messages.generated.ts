@@ -1242,6 +1242,10 @@ export interface MessageParams {
   "workspaces.userSummary": never;
   "workspaces.saved": never;
   "workspaces.conflict": never;
+  "workspaces.audience": never;
+  "workspaces.internal": never;
+  "workspaces.public": never;
+  "workspaces.publicNotice": never;
   "workspaces.internalShare": never;
   "workspaces.sharedWithMe": never;
   "workspaces.trash": never;

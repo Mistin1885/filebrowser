@@ -85,11 +85,22 @@ func userGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, er
 		return http.StatusInternalServerError, err
 	}
 
-	userListFE := make([]users.FrontendUser, 0, len(userList))
+	type accountRow struct {
+		users.FrontendUser
+		Email string `json:"email,omitempty"`
+	}
+	userListFE := make([]accountRow, 0, len(userList))
 	for i := range userList {
 		u := userList[i]
 		u = PrepForFrontend(u)
-		userListFE = append(userListFE, u.FrontendUser)
+		row := accountRow{FrontendUser: u.FrontendUser}
+		if d.User.Permissions.Admin && u.LoginMethod == users.LoginMethodCloudflare {
+			row.Email = u.GitHubEmail
+			if row.Email == "" && strings.Contains(u.Username, "@") {
+				row.Email = u.Username
+			}
+		}
+		userListFE = append(userListFE, row)
 	}
 
 	sort.Slice(userListFE, func(i, j int) bool {
@@ -97,7 +108,7 @@ func userGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, er
 	})
 
 	if !d.User.Permissions.Admin {
-		var selfOnly []users.FrontendUser
+		var selfOnly []accountRow
 		for _, fe := range userListFE {
 			if fe.Username == d.User.Username {
 				selfOnly = append(selfOnly, fe)
@@ -523,7 +534,7 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 // PrepForFrontend fills response-only fields for GET handlers. FrontendScopes are derived from
 // persisted BackendScopes (GetFrontendScopes); they are not read from SQL and must not be written back as-is.
 func PrepForFrontend(u users.User) users.User {
-	u.DisplayName = u.GitHubDisplayName()
+	u.DisplayName = u.AccountName()
 	u.FrontendScopes = u.GetFrontendScopes()
 	u.Permissions = users.GlobalPermissionsOnly(u.Permissions)
 	u.SourcePermissions = nil
