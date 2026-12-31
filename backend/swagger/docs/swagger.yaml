@@ -5567,7 +5567,7 @@ paths:
       summary: Open a file in the WOPI editor
       tags:
       - Office
-  /public/api/media/lyrics:
+  /internal/api/media/lyrics:
     get:
       parameters:
       - description: Share hash
@@ -5602,7 +5602,7 @@ paths:
       summary: Get lyrics for an audio file (public share)
       tags:
       - Media
-  /public/api/media/metadata:
+  /internal/api/media/metadata:
     get:
       parameters:
       - description: Share hash
@@ -5629,12 +5629,12 @@ paths:
       summary: Directory with media metadata (public share)
       tags:
       - Media
-  /public/api/media/stream:
+  /internal/api/media/stream:
     get:
       consumes:
       - application/json
       description: Returns raw file bytes for inline UI viewing in capped byte ranges
-        on a share link. Requires viewToken from GET /public/api/resources. Media
+        on a share link. Requires viewToken from GET /internal/api/resources. Media
         files must use Range requests. Does not count toward download limits.
       parameters:
       - description: Share hash for authentication
@@ -5680,7 +5680,7 @@ paths:
       summary: Stream a single media file from a public share for inline viewing
       tags:
       - Resources
-  /public/api/media/subtitles:
+  /internal/api/media/subtitles:
     get:
       parameters:
       - description: Share hash
@@ -5711,7 +5711,7 @@ paths:
       summary: Get subtitle content (public share)
       tags:
       - Media
-  /public/api/resources:
+  /internal/api/resources:
     get:
       consumes:
       - application/json
@@ -5970,7 +5970,7 @@ paths:
       summary: Update a file in a public share
       tags:
       - Resources
-  /public/api/resources/bulk:
+  /internal/api/resources/bulk:
     delete:
       consumes:
       - application/json
@@ -6022,7 +6022,7 @@ paths:
       summary: Bulk delete resources from public share
       tags:
       - Resources
-  /public/api/resources/download:
+  /internal/api/resources/download:
     get:
       consumes:
       - application/json
@@ -6097,7 +6097,7 @@ paths:
       summary: Download files from a public share
       tags:
       - Resources
-  /public/api/resources/items:
+  /internal/api/resources/items:
     get:
       consumes:
       - application/json
@@ -6147,7 +6147,7 @@ paths:
       summary: Get directory items (public share)
       tags:
       - Resources
-  /public/api/resources/pause:
+  /internal/api/resources/pause:
     post:
       consumes:
       - application/json
@@ -6184,7 +6184,7 @@ paths:
       summary: Register graceful chunked upload pause (public share)
       tags:
       - Resources
-  /public/api/resources/preview:
+  /internal/api/resources/preview:
     get:
       consumes:
       - application/json
@@ -6241,7 +6241,7 @@ paths:
       summary: Get image/video preview from a public share
       tags:
       - Resources
-  /public/api/resources/preview/text:
+  /internal/api/resources/preview/text:
     get:
       consumes:
       - application/json
@@ -6301,12 +6301,12 @@ paths:
       summary: Get text preview from a public share
       tags:
       - Resources
-  /public/api/resources/view:
+  /internal/api/resources/view:
     get:
       consumes:
       - application/json
       description: Returns raw file bytes for inline UI viewing on a share link. Requires
-        viewToken from GET /public/api/resources. Does not count toward download limits.
+        viewToken from GET /internal/api/resources. Does not count toward download limits.
       parameters:
       - description: Share hash for authentication
         in: query
@@ -6351,7 +6351,7 @@ paths:
       summary: View a single non-media file from a public share inline
       tags:
       - Resources
-  /public/api/resources/view-token:
+  /internal/api/resources/view-token:
     post:
       consumes:
       - application/json
@@ -6387,7 +6387,7 @@ paths:
       summary: Refresh view token
       tags:
       - Resources
-  /public/api/share/image:
+  /internal/api/share/image:
     get:
       description: Returns a resizable preview (large size) for the banner or favicon
         file of a share
@@ -6433,7 +6433,7 @@ paths:
       summary: Get share image (banner or favicon) as preview
       tags:
       - Shares
-  /public/api/share/info:
+  /internal/api/share/info:
     get:
       consumes:
       - application/json
@@ -6461,7 +6461,7 @@ paths:
       summary: Get share information by hash
       tags:
       - Shares
-  /public/api/share/pinned-items:
+  /internal/api/share/pinned-items:
     patch:
       consumes:
       - application/json

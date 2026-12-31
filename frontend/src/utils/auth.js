@@ -66,7 +66,7 @@ export function getSessionJwtExpiresAt() {
 
 export async function validateLogin(isPublicRoute = false) {
   // Use direct fetch to avoid automatic logout on 401
-  // Public routes (e.g. /public/share/...) use the public API base path
+  // The member app uses /internal/api for workspace shares.
   const apiPath = getApiPath('users', { username: 'self' }, false, isPublicRoute);
   const res = await fetch(apiPath, {
     credentials: 'same-origin', // Ensure cookies are sent with the request

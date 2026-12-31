@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	shareAccessScopeDownload = "download"
-	shareAccessScopeUISession  = "ui"
-	maxShareAccessTTL          = 24 * time.Hour
+	shareAccessScopeDownload  = "download"
+	shareAccessScopeUISession = "ui"
+	maxShareAccessTTL         = 24 * time.Hour
 )
 
 // shareDownloadGrantMu serializes use-count decrements for limited download tokens.
@@ -231,18 +231,4 @@ func shareRequestAllowsDownload(r *http.Request) bool {
 	}
 	path := r.URL.Path
 	return strings.Contains(path, "/resources/download") || strings.Contains(path, "/raw")
-}
-
-// directDownloadURL builds a public download URL with an ephemeral token query parameter.
-func directDownloadURL(host, scheme, hash, token string) string {
-	tokenParam := ""
-	if token != "" {
-		tokenParam = fmt.Sprintf("&token=%s", token)
-	}
-	if settings.Config.Http.ExternalUrl != "" {
-		return fmt.Sprintf("%s%spublic/api/resources/download?hash=%s%s",
-			settings.Config.Http.ExternalUrl, settings.Config.Http.BaseURL, hash, tokenParam)
-	}
-	return fmt.Sprintf("%s://%s%spublic/api/resources/download?hash=%s%s",
-		scheme, host, settings.Config.Http.BaseURL, hash, tokenParam)
 }

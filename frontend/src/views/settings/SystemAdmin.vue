@@ -1,17 +1,10 @@
 <template>
   <div class="card-content">
     <div class="settings-items">
-      <ToggleSwitch class="item" v-model="localuser.disableUpdateNotifications" @change="updateSettings"
+      <ToggleSwitch class="item" v-model="localuser.disableUpdateNotifications" @update:model-value="updateSettings()"
         :name="$t('profileSettings.disableUpdateNotifications')"
         :description="$t('profileSettings.disableUpdateNotificationsDescription')" />
-      <ToggleSwitch class="item" v-model="analyticsEnabled" :disabled="analyticsLoading || !publishSupported"
-        @update:model-value="updateAnalytics" :name="$t('settings.analyticsEnabled')"
-        :description="$t('settings.analyticsEnabledDescription')" />
-      <SettingsButton class="item" :name="$t('settings.analyticsView')"
-        :description="$t('settings.analyticsViewDescription')" @activate="openAnalyticsPrompt" />
-      <SettingsButton class="item" :name="$t('settings.configViewerOpen')"
-        :description="$t('settings.configViewerDescription')" @activate="openConfigViewerPrompt" />
-      <ToggleSwitch class="item" v-model="media.alwaysUseOnlyOffice"
+      <ToggleSwitch v-if="officeAvailable" class="item" v-model="media.alwaysUseOnlyOffice"
         :disabled="onlyOfficeDisabled"
         :value-tooltip="isLocked('alwaysUseOnlyOffice') ? $t('settings.lockedFromConfig') : ''"
         :name="$t('media.alwaysUseOffice')"
@@ -20,10 +13,23 @@
       <SettingsButton v-if="mediaLoadFailed" class="item" :name="$t('general.retry', { suffix: '' })"
         :description="$t('media.updateFailed')" @activate="loadMedia" />
     </div>
+    <SettingsItem :title="$t('settings.advancedSystem')" collapsable start-collapsed>
+      <div class="settings-items">
+        <ToggleSwitch class="item" v-model="analyticsEnabled" :disabled="analyticsLoading || !publishSupported"
+          @update:model-value="updateAnalytics" :name="$t('settings.analyticsEnabled')"
+          :description="$t('settings.analyticsEnabledDescription')" />
+        <SettingsButton class="item" :name="$t('settings.analyticsView')"
+          :description="$t('settings.analyticsViewDescription')" @activate="openAnalyticsPrompt" />
+        <SettingsButton class="item" :name="$t('settings.configViewerOpen')"
+          :description="$t('settings.configViewerDescription')" @activate="openConfigViewerPrompt" />
+      </div>
+    </SettingsItem>
   </div>
 </template>
 
 <script>
+import SettingsItem from "@/components/settings/SettingsItem.vue";
+import { globalVars } from "@/utils/constants.ts";
 import { notify } from "@/notify/index.ts";
 import { state, mutations } from "@/store/index.ts";
 import { getAnalytics, updateAnalytics, getMediaSettings } from "@/api/settings.js";
@@ -34,6 +40,7 @@ import SettingsButton from "@/components/settings/SettingsButton.vue";
 export default {
   name: "systemAdmin",
   components: {
+    SettingsItem,
     ToggleSwitch,
     SettingsButton,
   },
@@ -56,6 +63,7 @@ export default {
     };
   },
   computed: {
+    officeAvailable: () => !!globalVars.onlyOfficeUrl,
     onlyOfficeDisabled() {
       return !this.mediaLoaded || this.savingOnlyOffice || this.isLocked("alwaysUseOnlyOffice");
     },
@@ -66,7 +74,7 @@ export default {
       ...state.user,
     };
     await this.loadAnalytics();
-    await this.loadMedia();
+    if (this.officeAvailable) await this.loadMedia();
   },
   methods: {
     async loadMedia() {

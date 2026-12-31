@@ -1,4 +1,12 @@
 <template>
+  <div v-if="!hideAccountOptions" class="settings-items">
+    <ProfilePreferenceToggle
+      field="showAdvancedProfile"
+      section="account"
+      :name="$t('profileSettings.showAdvancedProfile')"
+      :description="$t('profileSettings.showAdvancedProfileDescription')"
+    />
+  </div>
   <div v-if="mode === 'basic'" class="settings-items user-profile-preferences-basic">
     <ProfilePreferenceToggle
       field="showHidden"
@@ -122,17 +130,6 @@
         />
       </template>
     </ProfileEnforceableField>
-    <div v-if="!hideAccountOptions" class="preference-field-block">
-      <h4>{{ $t("profileSettings.accountOptions") }}</h4>
-      <div class="settings-items">
-        <ProfilePreferenceToggle
-          field="showAdvancedProfile"
-          section="account"
-          :name="$t('profileSettings.showAdvancedProfile')"
-          :description="$t('profileSettings.showAdvancedProfileDescription')"
-        />
-      </div>
-    </div>
   </div>
   <template v-else>
   <SettingsAccordion v-model="expandedSection" class="user-profile-preferences">
@@ -593,34 +590,16 @@
               />
             </template>
           </ProfileEnforceableField>
-          <div class="settings-items file-viewer-debug-office">
-            <ProfilePreferenceToggle
-              field="debugOffice"
-              section="fileViewer"
-              :name="$t('profileSettings.debugOfficeEditor')"
-              :description="$t('profileSettings.debugOfficeEditorDescription')"
-            />
-          </div>
-        </div>
-        <div v-else class="settings-items file-viewer-debug-office">
-          <ProfilePreferenceToggle
-            field="debugOffice"
-            section="fileViewer"
-            :name="$t('profileSettings.debugOfficeEditor')"
-            :description="$t('profileSettings.debugOfficeEditorDescription')"
-          />
         </div>
       </template>
-      <template v-else>
-        <div class="settings-items file-viewer-debug-office">
-          <ProfilePreferenceToggle
-            field="debugOffice"
-            section="fileViewer"
-            :name="$t('profileSettings.debugOfficeEditor')"
-            :description="$t('profileSettings.debugOfficeEditorDescription')"
-          />
-        </div>
-      </template>
+      <div v-if="onlyOfficeAvailable && admin" class="settings-items">
+        <ProfilePreferenceToggle
+          field="debugOffice"
+          section="fileViewer"
+          :name="$t('profileSettings.debugOfficeEditor')"
+          :description="$t('profileSettings.debugOfficeEditorDescription')"
+        />
+      </div>
     </SettingsItem>
 
     <SettingsItem
@@ -732,25 +711,6 @@
       </div>
     </SettingsItem>
 
-    <SettingsItem
-      v-if="sectionVisible('accountOptions') && !hideAccountOptions"
-      aria-label="accountOptions"
-      name="accountOptions"
-      :accordion="!sectionKey"
-      :title="$t('profileSettings.accountOptions')"
-      :collapsable="!sectionKey"
-      :hidden="!!sectionKey"
-      :start-collapsed="sectionStartsCollapsed('accountOptions')"
-    >
-      <div class="settings-items">
-        <ProfilePreferenceToggle
-          field="showAdvancedProfile"
-          section="account"
-          :name="$t('profileSettings.showAdvancedProfile')"
-          :description="$t('profileSettings.showAdvancedProfileDescription')"
-        />
-      </div>
-    </SettingsItem>
   </SettingsAccordion>
   </template>
 </template>
@@ -887,7 +847,10 @@ export default {
       return getters.eventTheme() === "halloween";
     },
     onlyOfficeAvailable() {
-      return globalVars.onlyOfficeUrl !== "";
+      return !!globalVars.onlyOfficeUrl;
+    },
+    admin() {
+      return getters.isAdmin();
     },
     availableThemes() {
       return globalVars.userSelectableThemes || {};

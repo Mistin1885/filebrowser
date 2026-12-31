@@ -9,7 +9,7 @@
 // - /api/office/ -> office.js
 // - /api/wopi/ -> wopi.js
 // - /api/media/ -> media.ts
-// - /public/api/* -> public functions in respective files (e.g., resourcesApi.fetchFilesPublic)
+// - /internal/api/* -> public functions in respective files (e.g., resourcesApi.fetchFilesPublic)
 
 import * as accessApi from "./access.js";
 import * as authApi from "./auth.js";

@@ -4301,7 +4301,7 @@ const docTemplate = `{
                 ]
             }
         },
-        "/public/api/media/lyrics": {
+        "/internal/api/media/lyrics": {
             "get": {
                 "produces": [
                     "application/json"
@@ -4354,7 +4354,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/media/metadata": {
+        "/internal/api/media/metadata": {
             "get": {
                 "produces": [
                     "application/json"
@@ -4394,9 +4394,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/media/stream": {
+        "/internal/api/media/stream": {
             "get": {
-                "description": "Returns raw file bytes for inline UI viewing in capped byte ranges on a share link. Requires viewToken from GET /public/api/resources. Media files must use Range requests. Does not count toward download limits.",
+                "description": "Returns raw file bytes for inline UI viewing in capped byte ranges on a share link. Requires viewToken from GET /internal/api/resources. Media files must use Range requests. Does not count toward download limits.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4467,7 +4467,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/media/subtitles": {
+        "/internal/api/media/subtitles": {
             "get": {
                 "produces": [
                     "text/plain"
@@ -4514,7 +4514,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/resources": {
+        "/internal/api/resources": {
             "get": {
                 "description": "Returns metadata for files or directories accessible via a public share link. Browsing is disabled for upload-only shares.",
                 "consumes": [
@@ -4891,7 +4891,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/resources/bulk": {
+        "/internal/api/resources/bulk": {
             "delete": {
                 "description": "Deletes multiple resources specified in the request body. Returns a list of succeeded and failed deletions.",
                 "consumes": [
@@ -4968,7 +4968,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/resources/download": {
+        "/internal/api/resources/download": {
             "get": {
                 "description": "Downloads raw content from a public share. Supports single files, multiple files, or directories as archives. Enforces download limits (global or per-user) and blocks anonymous users when per-user limits are enabled.\n\n**Multiple Files:**\n- Use repeated query parameters: ` + "`" + `?file=file1.txt\u0026file=file2.txt\u0026file=file3.txt` + "`" + `\n- This supports filenames containing commas and special characters",
                 "consumes": [
@@ -5068,7 +5068,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/resources/items": {
+        "/internal/api/resources/items": {
             "get": {
                 "description": "Efficiently returns a basic list of items for the specified path in a public share. Use hash for authentication instead of source. Use 'only' parameter to filter by only files or folders.",
                 "consumes": [
@@ -5139,7 +5139,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/resources/pause": {
+        "/internal/api/resources/pause": {
             "post": {
                 "description": "Same as authenticated pause, for upload shares. Uses hash and path query parameters like other public resource APIs.",
                 "consumes": [
@@ -5193,7 +5193,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/resources/preview": {
+        "/internal/api/resources/preview": {
             "get": {
                 "description": "Returns a preview (thumbnail) for images or videos accessible via a public share. Preview generation can be disabled globally or per-share. Not available for upload-only shares.",
                 "consumes": [
@@ -5274,7 +5274,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/resources/preview/text": {
+        "/internal/api/resources/preview/text": {
             "get": {
                 "description": "Returns the first ~16KB of a text-like file in a public share as JSON. Same content rules as the authenticated endpoint. Not available for upload-only shares.",
                 "consumes": [
@@ -5358,9 +5358,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/resources/view": {
+        "/internal/api/resources/view": {
             "get": {
-                "description": "Returns raw file bytes for inline UI viewing on a share link. Requires viewToken from GET /public/api/resources. Does not count toward download limits.",
+                "description": "Returns raw file bytes for inline UI viewing on a share link. Requires viewToken from GET /internal/api/resources. Does not count toward download limits.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5431,7 +5431,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/resources/view-token": {
+        "/internal/api/resources/view-token": {
             "post": {
                 "description": "Mints or extends a source-scoped view token for inline viewing. Authenticated routes require a web session (not a named API token). Public share routes accept anonymous users when the share allows it.",
                 "consumes": [
@@ -5483,7 +5483,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/share/image": {
+        "/internal/api/share/image": {
             "get": {
                 "description": "Returns a resizable preview (large size) for the banner or favicon file of a share",
                 "produces": [
@@ -5551,7 +5551,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/share/info": {
+        "/internal/api/share/info": {
             "get": {
                 "description": "Returns information about a share link based on its hash. This endpoint is publicly accessible and can be used with or without authentication.",
                 "consumes": [
@@ -5592,7 +5592,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/public/api/share/pinned-items": {
+        "/internal/api/share/pinned-items": {
             "patch": {
                 "description": "Patches one pinned item at a time on a share. Defaults to add; pass ?action=remove to unpin.",
                 "consumes": [

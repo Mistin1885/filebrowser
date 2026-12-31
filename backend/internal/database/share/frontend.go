@@ -3,6 +3,7 @@ package share
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 
@@ -74,6 +75,11 @@ func prepForFrontendOne(link *Share, viewer *users.User, r *http.Request, public
 
 func (l *Share) LinkURL(host, scheme string, download bool) string {
 	return linkURL(host, scheme, l.routePrefix(), PresentedHash(l), download, l.HasPassword())
+}
+
+// TokenDownloadURL uses the stored hash and the same audience as the share page.
+func (l *Share) TokenDownloadURL(host, scheme, token string) string {
+	return linkURL(host, scheme, l.routePrefix(), l.Hash, true, false) + "&token=" + url.QueryEscape(token)
 }
 
 func PublicShareURL(host, scheme, hash string, isDirectDownload bool, hasPassword bool) string {

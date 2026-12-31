@@ -327,10 +327,7 @@ func withOrWithoutUserHelper(fn handleFunc) handleFunc {
 				haveSnap = true
 			}
 		} else {
-			prefix := settings.Config.Http.BaseURL + "public/share/"
-			reconstructed := settings.Config.Http.BaseURL + "public" + r.URL.Path
-			if strings.HasPrefix(reconstructed, prefix) {
-				remaining := strings.TrimPrefix(reconstructed, prefix)
+			if remaining, ok := strings.CutPrefix(r.URL.Path, "/share/"); ok {
 				if remaining != "" {
 					if idx := strings.IndexByte(remaining, '/'); idx >= 0 {
 						remaining = remaining[:idx]

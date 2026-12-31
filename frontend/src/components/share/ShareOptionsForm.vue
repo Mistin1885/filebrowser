@@ -1,7 +1,7 @@
 <template>
   <div class="share-options-form">
-    <div v-if="showBasicOptions">
-      <div
+    <div v-if="showBasicOptions && !publicLink">
+      <div v-if="!workspaceLink || folder || modelValue.shareType === 'upload'"
         class="preference-field-block"
         :class="{ 'preference-field-block--enforceable': enforceable }"
       >
@@ -22,26 +22,7 @@
           @update:enforced="(v) => emitEnforced('shareType', v)"
         />
       </div>
-      <div
-        class="preference-field-block"
-        :class="{ 'preference-field-block--enforceable': enforceable }"
-      >
-      <button
-        type="button"
-        class="button button--flat customize-sidebar-links-button"
-        :disabled="fieldDisabled('sidebarLinks')"
-        @click="$emit('customize-sidebar-links')"
-      >
-        <i class="material-symbols">link</i>
-        {{ $t("share.customizeSidebarLinksButton") }}
-      </button>
-      <ProfileEnforceSwitch
-        :visible="enforceable"
-        :enforced="enforcedFlag('sidebarLinks')"
-        @update:enforced="(v) => emitEnforced('sidebarLinks', v)"
-      />
-      </div>
-      <div class="settings-items" style="margin-top: 0.5em;">
+      <div v-if="!workspaceLink || !readOnlySource" class="settings-items" style="margin-top: 0.5em;">
         <ToggleSwitch
           v-if="modelValue.shareType === 'normal'"
           class="item"
@@ -59,7 +40,7 @@
           @update:enforced="(v) => emitEnforced('allowModify', v)"
         />
         <ToggleSwitch
-          v-if="modelValue.shareType === 'normal'"
+          v-if="modelValue.shareType === 'normal' && (!workspaceLink || folder)"
           class="item"
           :model-value="modelValue.allowCreate"
           :name="$t('share.allowCreate')"
@@ -99,58 +80,78 @@
       :start-collapsed="!showMoreExpanded"
       @toggled="showMoreExpanded = $event"
     >
-      <div class="settings-items">
-        <slot name="advanced-start" />
-        <div
-          class="preference-field-block"
-          :class="{ 'preference-field-block--enforceable': enforceable }"
-        >
-          <p>
-            {{ shareThemeLabel() }}
-            <HelpTooltipIcon :text="$t('share.shareThemeDescription')" />
-          </p>
-          <div v-if="Object.keys(availableThemes).length > 0" class="form-flex-group">
-            <ExpandDropdown
-              :model-value="modelValue.shareTheme"
-              :options="shareThemeOptions"
-              :aria-label="shareThemeLabel()"
-              :disabled="fieldDisabled('shareTheme')"
-              @update:model-value="setField('shareTheme', $event)"
+      <div v-if="!publicLink" class="settings-items">
+        <template v-if="!workspaceLink">
+          <div
+            class="preference-field-block"
+            :class="{ 'preference-field-block--enforceable': enforceable }"
+          >
+            <button
+              type="button"
+              class="button button--flat customize-sidebar-links-button"
+              :disabled="fieldDisabled('sidebarLinks')"
+              @click="$emit('customize-sidebar-links')"
+            >
+              <i class="material-symbols">link</i>
+              {{ $t("share.customizeSidebarLinksButton") }}
+            </button>
+            <ProfileEnforceSwitch
+              :visible="enforceable"
+              :enforced="enforcedFlag('sidebarLinks')"
+              @update:enforced="(v) => emitEnforced('sidebarLinks', v)"
             />
           </div>
-          <ProfileEnforceSwitch
-            :visible="enforceable"
-            :enforced="enforcedFlag('shareTheme')"
-            @update:enforced="(v) => emitEnforced('shareTheme', v)"
-          />
-        </div>
-
-        <div v-if="modelValue.shareType === 'normal'">
           <div
             class="preference-field-block"
             :class="{ 'preference-field-block--enforceable': enforceable }"
           >
             <p>
-              {{ $t("share.defaultViewMode") }}
-              <HelpTooltipIcon :text="$t('share.defaultViewModeDescription')" />
+              {{ shareThemeLabel() }}
+              <HelpTooltipIcon :text="$t('share.shareThemeDescription')" />
             </p>
-            <ExpandDropdown
-              :model-value="modelValue.viewMode"
-              :options="viewModeOptions"
-              :aria-label="$t('share.defaultViewMode')"
-              :disabled="fieldDisabled('viewMode')"
-              @update:model-value="setField('viewMode', $event)"
-            />
+            <div v-if="Object.keys(availableThemes).length > 0" class="form-flex-group">
+              <ExpandDropdown
+                :model-value="modelValue.shareTheme"
+                :options="shareThemeOptions"
+                :aria-label="shareThemeLabel()"
+                :disabled="fieldDisabled('shareTheme')"
+                @update:model-value="setField('shareTheme', $event)"
+              />
+            </div>
             <ProfileEnforceSwitch
               :visible="enforceable"
-              :enforced="enforcedFlag('viewMode')"
-              @update:enforced="(v) => emitEnforced('viewMode', v)"
+              :enforced="enforcedFlag('shareTheme')"
+              @update:enforced="(v) => emitEnforced('shareTheme', v)"
             />
           </div>
-        </div>
+
+          <div v-if="modelValue.shareType === 'normal'">
+            <div
+              class="preference-field-block"
+              :class="{ 'preference-field-block--enforceable': enforceable }"
+            >
+              <p>
+                {{ $t("share.defaultViewMode") }}
+                <HelpTooltipIcon :text="$t('share.defaultViewModeDescription')" />
+              </p>
+              <ExpandDropdown
+                :model-value="modelValue.viewMode"
+                :options="viewModeOptions"
+                :aria-label="$t('share.defaultViewMode')"
+                :disabled="fieldDisabled('viewMode')"
+                @update:model-value="setField('viewMode', $event)"
+              />
+              <ProfileEnforceSwitch
+                :visible="enforceable"
+                :enforced="enforcedFlag('viewMode')"
+                @update:enforced="(v) => emitEnforced('viewMode', v)"
+              />
+            </div>
+          </div>
+        </template>
 
         <ToggleSwitch
-          v-if="createAllowed"
+          v-if="createAllowed && (!workspaceLink || folder)"
           class="item"
           :model-value="modelValue.allowReplacements"
           :name="$t('share.allowReplacements')"
@@ -195,7 +196,7 @@
           @update:enforced="(v) => emitEnforced('disableFileViewer', v)"
         />
         <ToggleSwitch
-          v-if="modelValue.shareType === 'normal'"
+          v-if="modelValue.shareType === 'normal' && !workspaceLink"
           class="item"
           :model-value="modelValue.quickDownload"
           :name="$t('profileSettings.showQuickDownload')"
@@ -269,142 +270,144 @@
           @update:enforced="(v) => emitEnforced('enableOnlyOffice', v)"
         />
 
-        <div
-          class="preference-field-block"
-          :class="{ 'preference-field-block--enforceable': enforceable }"
-        >
-          <p>
-            {{ $t("share.enforceDarkLightMode") }}
-            <HelpTooltipIcon :text="$t('share.enforceDarkLightModeDescription')" />
-          </p>
-          <ExpandDropdown
-            :model-value="modelValue.enforceDarkLightMode"
-            :options="enforceDarkLightModeOptions"
-            :aria-label="$t('share.enforceDarkLightMode')"
-            :disabled="fieldDisabled('enforceDarkLightMode')"
-            @update:model-value="setField('enforceDarkLightMode', $event)"
-          />
-          <ProfileEnforceSwitch
-            :visible="enforceable"
-            :enforced="enforcedFlag('enforceDarkLightMode')"
-            @update:enforced="(v) => emitEnforced('enforceDarkLightMode', v)"
-          />
-        </div>
+        <template v-if="!workspaceLink">
+          <div
+            class="preference-field-block"
+            :class="{ 'preference-field-block--enforceable': enforceable }"
+          >
+            <p>
+              {{ $t("share.enforceDarkLightMode") }}
+              <HelpTooltipIcon :text="$t('share.enforceDarkLightModeDescription')" />
+            </p>
+            <ExpandDropdown
+              :model-value="modelValue.enforceDarkLightMode"
+              :options="enforceDarkLightModeOptions"
+              :aria-label="$t('share.enforceDarkLightMode')"
+              :disabled="fieldDisabled('enforceDarkLightMode')"
+              @update:model-value="setField('enforceDarkLightMode', $event)"
+            />
+            <ProfileEnforceSwitch
+              :visible="enforceable"
+              :enforced="enforcedFlag('enforceDarkLightMode')"
+              @update:enforced="(v) => emitEnforced('enforceDarkLightMode', v)"
+            />
+          </div>
 
-        <ToggleSwitch
-          class="item"
-          :model-value="modelValue.keepAfterExpiration"
-          :name="$t('share.keepAfterExpiration')"
-          :description="$t('share.keepAfterExpirationDescription')"
-          :disabled="fieldDisabled('keepAfterExpiration')"
-          :enforceable="enforceable"
-          :enforced="enforcedFlag('keepAfterExpiration')"
-          :enforcement-disabled="enforcementDisabled('keepAfterExpiration')"
-          :enforcement-locked="isEnforcementLocked('keepAfterExpiration')"
-          :value-tooltip="enforcementLockTooltip('keepAfterExpiration')"
-          @update:model-value="setField('keepAfterExpiration', $event)"
-          @update:enforced="(v) => emitEnforced('keepAfterExpiration', v)"
-        />
-        <ToggleSwitch
-          v-if="modelValue.shareType === 'normal'"
-          class="item"
-          :model-value="modelValue.disableThumbnails"
-          :name="$t('share.disableThumbnails')"
-          :description="$t('share.disableThumbnailsDescription')"
-          :disabled="fieldDisabled('disableThumbnails')"
-          :enforceable="enforceable"
-          :enforced="enforcedFlag('disableThumbnails')"
-          :enforcement-disabled="enforcementDisabled('disableThumbnails')"
-          :enforcement-locked="isEnforcementLocked('disableThumbnails')"
-          :value-tooltip="enforcementLockTooltip('disableThumbnails')"
-          @update:model-value="setField('disableThumbnails', $event)"
-          @update:enforced="(v) => emitEnforced('disableThumbnails', v)"
-        />
-        <ToggleSwitch
-          v-if="modelValue.shareType === 'normal'"
-          class="item"
-          :model-value="modelValue.showHidden"
-          :name="$t('profileSettings.showHiddenFiles')"
-          :description="$t('profileSettings.showHiddenFilesDescription')"
-          :disabled="fieldDisabled('showHidden')"
-          :enforceable="enforceable"
-          :enforced="enforcedFlag('showHidden')"
-          :enforcement-disabled="enforcementDisabled('showHidden')"
-          :enforcement-locked="isEnforcementLocked('showHidden')"
-          :value-tooltip="enforcementLockTooltip('showHidden')"
-          @update:model-value="setField('showHidden', $event)"
-          @update:enforced="(v) => emitEnforced('showHidden', v)"
-        />
-
-        <div
-          class="preference-field-block"
-          :class="{ 'preference-field-block--enforceable': enforceable }"
-        >
-          <p>
-            {{ $t("profileSettings.hideFileExt") }}
-            <HelpTooltipIcon :text="$t('profileSettings.hideFileExtDescription')" />
-          </p>
-          <input
-            class="input"
-            :class="{ 'form-invalid': !validateExtensions(modelValue.hideFileExt) }"
-            type="text"
-            :placeholder="$t('profileSettings.disableFileExtensions')"
-            :value="modelValue.hideFileExt"
-            :disabled="fieldDisabled('hideFileExt')"
-            @input="setField('hideFileExt', $event.target.value)"
+          <ToggleSwitch
+            class="item"
+            :model-value="modelValue.keepAfterExpiration"
+            :name="$t('share.keepAfterExpiration')"
+            :description="$t('share.keepAfterExpirationDescription')"
+            :disabled="fieldDisabled('keepAfterExpiration')"
+            :enforceable="enforceable"
+            :enforced="enforcedFlag('keepAfterExpiration')"
+            :enforcement-disabled="enforcementDisabled('keepAfterExpiration')"
+            :enforcement-locked="isEnforcementLocked('keepAfterExpiration')"
+            :value-tooltip="enforcementLockTooltip('keepAfterExpiration')"
+            @update:model-value="setField('keepAfterExpiration', $event)"
+            @update:enforced="(v) => emitEnforced('keepAfterExpiration', v)"
           />
-          <ProfileEnforceSwitch
-            :visible="enforceable"
-            :enforced="enforcedFlag('hideFileExt')"
-            @update:enforced="(v) => emitEnforced('hideFileExt', v)"
+          <ToggleSwitch
+            v-if="modelValue.shareType === 'normal'"
+            class="item"
+            :model-value="modelValue.disableThumbnails"
+            :name="$t('share.disableThumbnails')"
+            :description="$t('share.disableThumbnailsDescription')"
+            :disabled="fieldDisabled('disableThumbnails')"
+            :enforceable="enforceable"
+            :enforced="enforcedFlag('disableThumbnails')"
+            :enforcement-disabled="enforcementDisabled('disableThumbnails')"
+            :enforcement-locked="isEnforcementLocked('disableThumbnails')"
+            :value-tooltip="enforcementLockTooltip('disableThumbnails')"
+            @update:model-value="setField('disableThumbnails', $event)"
+            @update:enforced="(v) => emitEnforced('disableThumbnails', v)"
           />
-        </div>
+          <ToggleSwitch
+            v-if="modelValue.shareType === 'normal'"
+            class="item"
+            :model-value="modelValue.showHidden"
+            :name="$t('profileSettings.showHiddenFiles')"
+            :description="$t('profileSettings.showHiddenFilesDescription')"
+            :disabled="fieldDisabled('showHidden')"
+            :enforceable="enforceable"
+            :enforced="enforcedFlag('showHidden')"
+            :enforcement-disabled="enforcementDisabled('showHidden')"
+            :enforcement-locked="isEnforcementLocked('showHidden')"
+            :value-tooltip="enforcementLockTooltip('showHidden')"
+            @update:model-value="setField('showHidden', $event)"
+            @update:enforced="(v) => emitEnforced('showHidden', v)"
+          />
 
+          <div
+            class="preference-field-block"
+            :class="{ 'preference-field-block--enforceable': enforceable }"
+          >
+            <p>
+              {{ $t("profileSettings.hideFileExt") }}
+              <HelpTooltipIcon :text="$t('profileSettings.hideFileExtDescription')" />
+            </p>
+            <input
+              class="input"
+              :class="{ 'form-invalid': !validateExtensions(modelValue.hideFileExt) }"
+              type="text"
+              :placeholder="$t('profileSettings.disableFileExtensions')"
+              :value="modelValue.hideFileExt"
+              :disabled="fieldDisabled('hideFileExt')"
+              @input="setField('hideFileExt', $event.target.value)"
+            />
+            <ProfileEnforceSwitch
+              :visible="enforceable"
+              :enforced="enforcedFlag('hideFileExt')"
+              @update:enforced="(v) => emitEnforced('hideFileExt', v)"
+            />
+          </div>
+
+          <ToggleSwitch
+            v-if="modelValue.shareType !== 'upload'"
+            class="item"
+            :model-value="modelValue.hideNavButtons"
+            :name="$t('share.hideNavButtons')"
+            :description="$t('share.hideNavButtonsDescription')"
+            :disabled="fieldDisabled('hideNavButtons')"
+            :enforceable="enforceable"
+            :enforced="enforcedFlag('hideNavButtons')"
+            :enforcement-disabled="enforcementDisabled('hideNavButtons')"
+            :enforcement-locked="isEnforcementLocked('hideNavButtons')"
+            :value-tooltip="enforcementLockTooltip('hideNavButtons')"
+            @update:model-value="setField('hideNavButtons', $event)"
+            @update:enforced="(v) => emitEnforced('hideNavButtons', v)"
+          />
+          <ToggleSwitch
+            class="item"
+            :model-value="modelValue.disableShareCard"
+            :name="$t('share.disableShareCard')"
+            :description="$t('share.disableShareCardDescription')"
+            :disabled="fieldDisabled('disableShareCard')"
+            :enforceable="enforceable"
+            :enforced="enforcedFlag('disableShareCard')"
+            :enforcement-disabled="enforcementDisabled('disableShareCard')"
+            :enforcement-locked="isEnforcementLocked('disableShareCard')"
+            :value-tooltip="enforcementLockTooltip('disableShareCard')"
+            @update:model-value="setField('disableShareCard', $event)"
+            @update:enforced="(v) => emitEnforced('disableShareCard', v)"
+          />
+          <ToggleSwitch
+            class="item"
+            :model-value="modelValue.disableSidebar"
+            :name="$t('share.disableSidebar')"
+            :description="$t('share.disableSidebarDescription')"
+            :disabled="fieldDisabled('disableSidebar')"
+            :enforceable="enforceable"
+            :enforced="enforcedFlag('disableSidebar')"
+            :enforcement-disabled="enforcementDisabled('disableSidebar')"
+            :enforcement-locked="isEnforcementLocked('disableSidebar')"
+            :value-tooltip="enforcementLockTooltip('disableSidebar')"
+            @update:model-value="setField('disableSidebar', $event)"
+            @update:enforced="(v) => emitEnforced('disableSidebar', v)"
+          />
+        </template>
         <ToggleSwitch
-          v-if="modelValue.shareType !== 'upload'"
-          class="item"
-          :model-value="modelValue.hideNavButtons"
-          :name="$t('share.hideNavButtons')"
-          :description="$t('share.hideNavButtonsDescription')"
-          :disabled="fieldDisabled('hideNavButtons')"
-          :enforceable="enforceable"
-          :enforced="enforcedFlag('hideNavButtons')"
-          :enforcement-disabled="enforcementDisabled('hideNavButtons')"
-          :enforcement-locked="isEnforcementLocked('hideNavButtons')"
-          :value-tooltip="enforcementLockTooltip('hideNavButtons')"
-          @update:model-value="setField('hideNavButtons', $event)"
-          @update:enforced="(v) => emitEnforced('hideNavButtons', v)"
-        />
-        <ToggleSwitch
-          class="item"
-          :model-value="modelValue.disableShareCard"
-          :name="$t('share.disableShareCard')"
-          :description="$t('share.disableShareCardDescription')"
-          :disabled="fieldDisabled('disableShareCard')"
-          :enforceable="enforceable"
-          :enforced="enforcedFlag('disableShareCard')"
-          :enforcement-disabled="enforcementDisabled('disableShareCard')"
-          :enforcement-locked="isEnforcementLocked('disableShareCard')"
-          :value-tooltip="enforcementLockTooltip('disableShareCard')"
-          @update:model-value="setField('disableShareCard', $event)"
-          @update:enforced="(v) => emitEnforced('disableShareCard', v)"
-        />
-        <ToggleSwitch
-          class="item"
-          :model-value="modelValue.disableSidebar"
-          :name="$t('share.disableSidebar')"
-          :description="$t('share.disableSidebarDescription')"
-          :disabled="fieldDisabled('disableSidebar')"
-          :enforceable="enforceable"
-          :enforced="enforcedFlag('disableSidebar')"
-          :enforcement-disabled="enforcementDisabled('disableSidebar')"
-          :enforcement-locked="isEnforcementLocked('disableSidebar')"
-          :value-tooltip="enforcementLockTooltip('disableSidebar')"
-          @update:model-value="setField('disableSidebar', $event)"
-          @update:enforced="(v) => emitEnforced('disableSidebar', v)"
-        />
-        <ToggleSwitch
-          v-if="modelValue.shareType === 'normal'"
+          v-if="modelValue.shareType === 'normal' && (enforceable || modelValue.downloadsLimit > 0 || modelValue.perUserDownloadLimit)"
           class="item"
           :model-value="modelValue.perUserDownloadLimit"
           :name="$t('share.perUserDownloadLimit')"
@@ -434,7 +437,7 @@
         />
       </div>
 
-      <div v-if="modelValue.shareType === 'normal'">
+      <div v-if="publicLink || modelValue.shareType === 'normal'">
         <div
           class="preference-field-block"
           :class="{ 'preference-field-block--enforceable': enforceable }"
@@ -457,7 +460,7 @@
             @update:enforced="(v) => emitEnforced('downloadsLimit', v)"
           />
         </div>
-        <div
+        <div v-if="!workspaceLink"
           class="preference-field-block"
           :class="{ 'preference-field-block--enforceable': enforceable }"
         >
@@ -481,7 +484,7 @@
         </div>
       </div>
 
-      <div>
+      <div v-if="!publicLink && (!workspaceLink || (folder && (createAllowed || modelValue.quotaEnabled || modelValue.shareType === 'upload')))">
         <div class="settings-items">
           <ToggleSwitch
             class="item"
@@ -518,136 +521,138 @@
         </div>
       </div>
 
-      <div
-        class="preference-field-block"
-        :class="{ 'preference-field-block--enforceable': enforceable }"
-      >
-        <p>
-          {{ $t("prompts.shareThemeColor") }}
-          <HelpTooltipIcon :text="$t('share.shareThemeColorDescription')" />
-        </p>
-        <input
-          class="input"
-          type="text"
-          :value="modelValue.themeColor"
-          :disabled="fieldDisabled('themeColor')"
-          @input="setField('themeColor', $event.target.value)"
-        />
-        <ProfileEnforceSwitch
-          :visible="enforceable"
-          :enforced="enforcedFlag('themeColor')"
-          @update:enforced="(v) => emitEnforced('themeColor', v)"
-        />
-      </div>
-
-      <div
-        class="preference-field-block"
-        :class="{ 'preference-field-block--enforceable': enforceable }"
-      >
-        <p>
-          {{ shareTitleLabel() }}
-          <HelpTooltipIcon :text="$t('share.shareTitleDescription')" />
-        </p>
-        <input
-          class="input"
-          type="text"
-          :value="modelValue.title"
-          :disabled="fieldDisabled('title')"
-          @input="setField('title', $event.target.value)"
-        />
-        <ProfileEnforceSwitch
-          :visible="enforceable"
-          :enforced="enforcedFlag('title')"
-          @update:enforced="(v) => emitEnforced('title', v)"
-        />
-      </div>
-
-      <div
-        class="preference-field-block"
-        :class="{ 'preference-field-block--enforceable': enforceable }"
-      >
-        <p>
-          {{ $t("prompts.shareDescription") }}
-          <HelpTooltipIcon :text="$t('share.shareDescriptionHelp')" />
-        </p>
-        <textarea
-          class="input"
-          :value="modelValue.description"
-          :disabled="fieldDisabled('description')"
-          @input="setField('description', $event.target.value)"
-        ></textarea>
-        <ProfileEnforceSwitch
-          :visible="enforceable"
-          :enforced="enforcedFlag('description')"
-          @update:enforced="(v) => emitEnforced('description', v)"
-        />
-      </div>
-
-      <div
-        class="preference-field-block"
-        :class="{ 'preference-field-block--enforceable': enforceable }"
-      >
-        <p>
-          {{ $t("prompts.shareBanner") }}
-          <HelpTooltipIcon :text="$t('share.shareBannerDescription')" />
-        </p>
-        <div class="form-flex-group form-grow">
+      <template v-if="!workspaceLink">
+        <div
+          class="preference-field-block"
+          :class="{ 'preference-field-block--enforceable': enforceable }"
+        >
+          <p>
+            {{ $t("prompts.shareThemeColor") }}
+            <HelpTooltipIcon :text="$t('share.shareThemeColorDescription')" />
+          </p>
           <input
-            class="input form-form flat-right"
+            class="input"
             type="text"
-            :value="modelValue.banner"
-            :disabled="fieldDisabled('banner')"
-            @input="setField('banner', $event.target.value)"
+            :value="modelValue.themeColor"
+            :disabled="fieldDisabled('themeColor')"
+            @input="setField('themeColor', $event.target.value)"
           />
-          <button
-            type="button"
-            class="button form-button flat-left"
-            :title="$t('share.browseFiles')"
-            :aria-label="$t('share.browseFiles')"
-            @click="$emit('pick-banner')"
-          >
-            <i class="material-symbols-outlined">folder_open</i>
-          </button>
+          <ProfileEnforceSwitch
+            :visible="enforceable"
+            :enforced="enforcedFlag('themeColor')"
+            @update:enforced="(v) => emitEnforced('themeColor', v)"
+          />
         </div>
-        <ProfileEnforceSwitch
-          :visible="enforceable"
-          :enforced="enforcedFlag('banner')"
-          @update:enforced="(v) => emitEnforced('banner', v)"
-        />
-      </div>
 
-      <div
-        class="preference-field-block"
-        :class="{ 'preference-field-block--enforceable': enforceable }"
-      >
-        <p>
-          {{ $t("prompts.shareFavicon") }}
-          <HelpTooltipIcon :text="$t('share.shareFaviconDescription')" />
-        </p>
-        <div class="form-flex-group form-grow">
+        <div
+          class="preference-field-block"
+          :class="{ 'preference-field-block--enforceable': enforceable }"
+        >
+          <p>
+            {{ shareTitleLabel() }}
+            <HelpTooltipIcon :text="$t('share.shareTitleDescription')" />
+          </p>
           <input
-            class="input form-form flat-right"
+            class="input"
             type="text"
-            :value="modelValue.favicon"
-            :disabled="fieldDisabled('favicon')"
-            @input="setField('favicon', $event.target.value)"
+            :value="modelValue.title"
+            :disabled="fieldDisabled('title')"
+            @input="setField('title', $event.target.value)"
           />
-          <button
-            type="button"
-            class="button form-button flat-left"
-            :title="$t('share.browseFiles')"
-            :aria-label="$t('share.browseFiles')"
-            @click="$emit('pick-favicon')"
-          >
-            <i class="material-symbols-outlined">folder_open</i>
-          </button>
+          <ProfileEnforceSwitch
+            :visible="enforceable"
+            :enforced="enforcedFlag('title')"
+            @update:enforced="(v) => emitEnforced('title', v)"
+          />
         </div>
-        <ProfileEnforceSwitch
-          :visible="enforceable"
-          :enforced="enforcedFlag('favicon')"
-          @update:enforced="(v) => emitEnforced('favicon', v)"
-        />
-      </div>
+
+        <div
+          class="preference-field-block"
+          :class="{ 'preference-field-block--enforceable': enforceable }"
+        >
+          <p>
+            {{ $t("prompts.shareDescription") }}
+            <HelpTooltipIcon :text="$t('share.shareDescriptionHelp')" />
+          </p>
+          <textarea
+            class="input"
+            :value="modelValue.description"
+            :disabled="fieldDisabled('description')"
+            @input="setField('description', $event.target.value)"
+          ></textarea>
+          <ProfileEnforceSwitch
+            :visible="enforceable"
+            :enforced="enforcedFlag('description')"
+            @update:enforced="(v) => emitEnforced('description', v)"
+          />
+        </div>
+
+        <div
+          class="preference-field-block"
+          :class="{ 'preference-field-block--enforceable': enforceable }"
+        >
+          <p>
+            {{ $t("prompts.shareBanner") }}
+            <HelpTooltipIcon :text="$t('share.shareBannerDescription')" />
+          </p>
+          <div class="form-flex-group form-grow">
+            <input
+              class="input form-form flat-right"
+              type="text"
+              :value="modelValue.banner"
+              :disabled="fieldDisabled('banner')"
+              @input="setField('banner', $event.target.value)"
+            />
+            <button
+              type="button"
+              class="button form-button flat-left"
+              :title="$t('share.browseFiles')"
+              :aria-label="$t('share.browseFiles')"
+              @click="$emit('pick-banner')"
+            >
+              <i class="material-symbols-outlined">folder_open</i>
+            </button>
+          </div>
+          <ProfileEnforceSwitch
+            :visible="enforceable"
+            :enforced="enforcedFlag('banner')"
+            @update:enforced="(v) => emitEnforced('banner', v)"
+          />
+        </div>
+
+        <div
+          class="preference-field-block"
+          :class="{ 'preference-field-block--enforceable': enforceable }"
+        >
+          <p>
+            {{ $t("prompts.shareFavicon") }}
+            <HelpTooltipIcon :text="$t('share.shareFaviconDescription')" />
+          </p>
+          <div class="form-flex-group form-grow">
+            <input
+              class="input form-form flat-right"
+              type="text"
+              :value="modelValue.favicon"
+              :disabled="fieldDisabled('favicon')"
+              @input="setField('favicon', $event.target.value)"
+            />
+            <button
+              type="button"
+              class="button form-button flat-left"
+              :title="$t('share.browseFiles')"
+              :aria-label="$t('share.browseFiles')"
+              @click="$emit('pick-favicon')"
+            >
+              <i class="material-symbols-outlined">folder_open</i>
+            </button>
+          </div>
+          <ProfileEnforceSwitch
+            :visible="enforceable"
+            :enforced="enforcedFlag('favicon')"
+            @update:enforced="(v) => emitEnforced('favicon', v)"
+          />
+        </div>
+      </template>
     </SettingsItem>
   </div>
 </template>
@@ -686,6 +691,8 @@ export default {
   },
   props: {
     workspaceLink: Boolean,
+    publicLink: Boolean,
+    folder: Boolean,
     modelValue: {
       type: Object,
       required: true,
@@ -718,11 +725,6 @@ export default {
       type: Boolean,
       default: true,
     },
-    // Opens the advanced section on mount, e.g. when the share already has a custom URL to show.
-    advancedExpanded: {
-      type: Boolean,
-      default: false,
-    },
   },
   emits: {
     "update:modelValue": (values) => typeof values === "object" && values !== null,
@@ -734,7 +736,7 @@ export default {
   },
   data() {
     return {
-      showMoreExpanded: this.advancedExpanded,
+      showMoreExpanded: false,
     };
   },
   computed: {
@@ -751,7 +753,7 @@ export default {
       );
     },
     onlyOfficeAvailable() {
-      return globalVars.onlyOfficeUrl !== "";
+      return !!globalVars.onlyOfficeUrl;
     },
     availableThemes() {
       return globalVars.userSelectableThemes || {};

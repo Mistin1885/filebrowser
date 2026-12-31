@@ -67,7 +67,7 @@
 
       <div class="settings-items">
         <ActivityViewerButton
-          v-if="!isEditingPath"
+          v-if="listing && !isEditingPath"
           :href="activityViewerHref"
         />
       </div>
@@ -162,9 +162,12 @@
           </button>
         </div>
         <input v-else class="input" type="password" autocomplete="new-password" v-model.trim="password" />
-        <ShareOptionsForm v-if="!publicLink" :workspace-link="teamSpaces"
+        <ShareOptionsForm
+          :key="publicLink ? 'public' : 'internal'"
           v-model="shareForm"
-          :advanced-expanded="!!(link?.customHash || editingLink?.customHash)"
+          :workspace-link="teamSpaces"
+          :public-link="publicLink"
+          :folder="isFolder"
           :enforced="shareEnforced"
           :read-only-source="sourceReadOnly"
           :show-quota-usage="showShareQuotaUsage"
@@ -173,24 +176,7 @@
           @customize-sidebar-links="openSidebarLinksCustomization"
           @pick-banner="openBannerPicker"
           @pick-favicon="openFaviconPicker"
-        >
-          <template #advanced-start>
-            <div class="custom-hash-field">
-              <p>
-                {{ $t("share.customHash") }}
-                <HelpTooltipIcon :text="$t('share.customHashDescription')" />
-              </p>
-              <div v-if="customHash && canSetCustomHash" class="warning-banner custom-hash-warning">
-                <i class="material-symbols">warning</i>
-                <span>{{ $t('share.customHashWarning') }}</span>
-              </div>
-              <input class="input" :class="{ 'form-invalid': canSetCustomHash && customHash && !customHashValid }" type="text"
-                autocomplete="off" maxlength="512" aria-label="Custom-Share-URL" :disabled="!canSetCustomHash"
-                :placeholder="$t('share.customHashPlaceholder')" v-model.trim="customHash" />
-              <p v-if="canSetCustomHash && customHash && !customHashValid" class="read-only-notice">{{ $t('share.customHashInvalid') }}</p>
-            </div>
-          </template>
-        </ShareOptionsForm>
+        />
       </div>
     </div>
   </div>
@@ -284,8 +270,6 @@ export default {
       /** @type {Share[]} */
       links: [],
       password: "",
-      customHash: "",
-      originalCustomHash: "",
       pendingRefresh: false,
       listing: true,
       publicLink: false,
@@ -353,12 +337,25 @@ export default {
     personalWorkspace() {
       return (this.editingLink?.workspaceId || this.link?.workspaceId || selectedWorkspace()) === "personal";
     },
+    isFolder() {
+      if (this.isEditMode) return !this.link.singleFileShare;
+      return !!this.item.isDir || this.item.type === "directory";
+    },
     audienceOptions() {
       const options = [{ value: "internal", label: this.$t("workspaces.internal") }];
-      if (this.publicLink || (!this.item.isDir && this.item.type !== "directory")) {
+      if (this.publicLink || (!this.isFolder && this.publicAllowed)) {
         options.push({ value: "public", label: this.$t("workspaces.public") });
       }
       return options;
+    },
+    publicAllowed() {
+      if (getters.isAdmin()) return true;
+      const policy = state.shareDefaultsPolicy?.values || {};
+      const locks = this.shareEnforced;
+      return !(locks.disableAnonymous && policy.disableAnonymous ||
+        locks.perUserDownloadLimit && policy.perUserDownloadLimit ||
+        locks.allowedUsernames && policy.allowedUsernames?.length ||
+        locks.shareType && policy.shareType === "upload");
     },
     quotaLimitBytes() {
       if (!this.quotaEnabled) return 0;
@@ -542,12 +539,6 @@ export default {
       const currentLink = this.isEditMode ? this.link : this.editingLink;
       return currentLink?.hasPassword;
     },
-    canSetCustomHash() {
-      return !!state.user?.allowCustomShareURL;
-    },
-    customHashValid() {
-      return /^[A-Za-z0-9_-]{16,512}$/.test(this.customHash);
-    },
   },
   watch: {
     link() {
@@ -625,8 +616,6 @@ export default {
           this.shareType = this.link.shareType || "normal";
           this.disableLoginOption = this.link.disableLoginOption || false;
           this.applyQuotaFromLink(this.link);
-          this.customHash = this.link.customHash || "";
-          this.originalCustomHash = this.customHash;
           this.sidebarLinks = Array.isArray(this.link.sidebarLinks) ? [...this.link.sidebarLinks] : [];
           //this.viewMode = this.link.viewMode || "normal";
           if (this.sourceReadOnly) {
@@ -718,7 +707,7 @@ export default {
         }
         return;
       }
-      if (this.hideFileExt !== "" && !this.validateExtensions(this.hideFileExt)) {
+      if (!this.publicLink && this.hideFileExt !== "" && !this.validateExtensions(this.hideFileExt)) {
         notify.showError("Invalid input, does not match requirement.");
         return;
       }
@@ -791,15 +780,6 @@ export default {
           payload.hash = this.editingLink.hash;
         }
 
-        // Sent only when changed: on create the original is empty, on edit "" clears the alias.
-        if (this.canSetCustomHash && this.customHash !== this.originalCustomHash) {
-          if (this.customHash && !this.customHashValid) {
-            notify.showError(this.$t("share.customHashInvalid"));
-            return;
-          }
-          payload.customHash = this.customHash;
-        }
-
         if (this.sourceReadOnly) {
           payload.shareType = 'normal';
           payload.allowModify = false;
@@ -809,7 +789,19 @@ export default {
           payload.enableOnlyOffice = false;
         }
 
+        if (this.teamSpaces && !this.isFolder && !isEditing && !this.shareEnforced.shareType) {
+          payload.shareType = "normal";
+          payload.allowCreate = false;
+          payload.allowReplacements = false;
+        }
         if (this.publicLink) {
+          if (!isEditing) {
+            // Ignore internal-only controls when switching audiences mid-creation.
+            const defaults = state.shareDefaultsPolicy?.values;
+            payload.disableDownload = !!defaults?.disableDownload;
+            payload.disableFileViewer = !!defaults?.disableFileViewer;
+            payload.quotaLimitBytes = 0;
+          }
           Object.assign(payload, {
             allowedUsernames: [], allowedGroupIds: [], disableAnonymous: false,
             allowModify: false, allowDelete: false, allowCreate: false, allowReplacements: false,
@@ -822,9 +814,7 @@ export default {
           eventBus.emit('sharesChanged');
           mutations.closeTopPrompt();
         } else {
-          // The share is committed: never resend the create request or the custom hash.
-          this.customHash = "";
-          this.originalCustomHash = "";
+          // The share is committed: never resend the create request.
           this.pendingRefresh = true;
           if (!(await this.completeCreate())) return;
         }
@@ -849,8 +839,6 @@ export default {
       this.time = "";
       this.unit = "hours";
       this.password = "";
-      this.customHash = "";
-          this.originalCustomHash = "";
       this.isChangingPassword = false;
 
       this.listing = true;
@@ -915,8 +903,6 @@ export default {
       this.shareType = link.shareType || "normal";
       this.disableLoginOption = link.disableLoginOption || false;
       this.applyQuotaFromLink(link);
-      this.customHash = link.customHash || "";
-      this.originalCustomHash = this.customHash;
       this.sidebarLinks = Array.isArray(link.sidebarLinks) ? [...link.sidebarLinks] : [];
       // Store the link being edited
       this.editingLink = link;
@@ -970,8 +956,6 @@ export default {
         // Clear editing link when switching to create new share
         this.editingLink = null;
         this.isChangingPassword = false;
-        this.customHash = "";
-          this.originalCustomHash = "";
         this.resetQuotaForm();
         // Set default sidebar links for new shares
         this.setDefaultSidebarLinks();
@@ -993,7 +977,7 @@ export default {
       const values = state.shareDefaultsPolicy?.values;
       const titleDefault = this.$t("share.titleDefault", { title: this.item.name || "share" });
       const descriptionDefault = this.$t("share.descriptionDefault");
-      if (!values || Object.keys(values).length === 0) {
+      if (!this.teamSpaces && (!values || Object.keys(values).length === 0)) {
         this.title = titleDefault;
         this.description = descriptionDefault;
         if (this.sidebarLinks.length === 0) {
@@ -1004,7 +988,7 @@ export default {
         return;
       }
       const form = {};
-      applyShareDefaultsToForm(form, values, { titleDefault, descriptionDefault });
+      applyShareDefaultsToForm(form, values || {}, { titleDefault, descriptionDefault });
       this.shareTheme = form.shareTheme;
       this.disableAnonymous = form.disableAnonymous;
       this.disableDownload = form.disableDownload;
@@ -1015,7 +999,7 @@ export default {
       this.downloadsLimit = form.downloadsLimit;
       this.perUserDownloadLimit = form.perUserDownloadLimit;
       this.maxBandwidth = form.maxBandwidth;
-      this.shareType = form.shareType;
+      this.shareType = this.teamSpaces && !this.isFolder && !this.shareEnforced.shareType ? "normal" : form.shareType;
       this.disableFileViewer = form.disableFileViewer;
       this.disableThumbnails = form.disableThumbnails;
       this.showHidden = form.showHidden;
@@ -1263,20 +1247,6 @@ export default {
   font-size: 0.9em;
   color: var(--textSecondary);
   margin-top: 0.25em;
-}
-
-.custom-hash-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5em;
-}
-
-.custom-hash-field > p {
-  margin: 0;
-}
-
-.custom-hash-warning {
-  margin: 0;
 }
 
 .quota-share-fields {

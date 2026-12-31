@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -291,6 +292,14 @@ func TestWorkspaceShareCreationAudience(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(root, scope, "a.txt"), []byte("data"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	user.AllowCustomShareURL = true
+	for _, public := range []bool{false, true} {
+		body := fmt.Sprintf(`{"source":"Files","path":"/a.txt","publicLink":%t,"customHash":"manual-alias-1234567","allowedUsernames":[%q]}`, public, recipient.Username)
+		req := httptest.NewRequest("POST", "/share?workspace=personal", bytes.NewBufferString(body))
+		if status, _ := sharePostHandler(httptest.NewRecorder(), req, &Context{User: user}); status != http.StatusForbidden {
+			t.Fatalf("workspace accepted custom URL (public=%v): %d", public, status)
+		}
+	}
 	for _, mode := range []string{"internal", "public"} {
 		body := fmt.Sprintf(`{"source":"Files","path":"/a.txt","publicLink":%t,"allowedUsernames":[%q],"allowModify":true}`, mode == "public", recipient.Username)
 		rec := httptest.NewRecorder()
@@ -309,6 +318,9 @@ func TestWorkspaceShareCreationAudience(t *testing.T) {
 		stored, err := state.GetShare(result.Hash)
 		if err != nil || stored.PublicLink != (mode == "public") {
 			t.Fatal("wrong audience", err)
+		}
+		if !strings.Contains(stored.TokenDownloadURL("example.com", "https", "test"), "/"+mode+"/api/resources/download?") {
+			t.Fatal("incorrect token download route")
 		}
 		if stored.PublicLink && (stored.AllowModify || len(stored.RecipientIDs) != 0) {
 			t.Fatal("unexpected public permissions")

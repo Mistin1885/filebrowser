@@ -642,6 +642,9 @@
     "passkeyDefaultName": "Passkey"
   },
   "settings": {
+    "advancedTransfer": "Advanced transfer settings",
+    "advancedMedia": "Advanced media and transcoding",
+    "advancedSystem": "Advanced system settings and diagnostics",
     "systemAdmin": "System & Admin",
     "configViewer": "Config Viewer",
     "configViewerShowFull": "Show full config",

@@ -62,7 +62,7 @@ export default {
     this.path = state.req.path;
 
     // Show debug prompt if debug mode enabled
-    if (state.user.debugOffice) {
+    if (getters.isAdmin() && state.user.debugOffice) {
       this.debugMode = true;
       this.showDebugPrompt();
     }

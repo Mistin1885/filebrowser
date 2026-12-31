@@ -43,7 +43,6 @@ const settings: SettingsEntry[] = [
       { id: 'searchOptions', label: () => i18n.global.t('settings.searchOptions'), icon: 'search' },
       { id: 'fileViewerOptions', label: () => i18n.global.t('profileSettings.fileViewerOptions'), icon: 'play_circle' },
       { id: 'themeLanguage', label: () => i18n.global.t('profileSettings.themeAndLanguage'), icon: 'palette' },
-      { id: 'accountOptions', label: () => i18n.global.t('profileSettings.accountOptions'), icon: 'person' },
     ],
   },
   { id: 'fileLoading', label: () => i18n.global.t('fileLoading.title'), component: 'FileLoading', icon: 'cloud_download' },
@@ -120,14 +119,6 @@ const getTools = (): Tool[] => [
     icon: "manage_search",
     path: "/tools/advancedSearch",
     component: "AdvancedSearch",
-  },
-  {
-    id: "materialIconPicker",
-    name: i18n.global.t("tools.materialIconPicker.name"),
-    description: i18n.global.t("tools.materialIconPicker.description"),
-    icon: "interests",
-    path: "/tools/materialIconPicker",
-    component: "MaterialIconPicker",
   },
 ];
 

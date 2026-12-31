@@ -305,6 +305,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		if aliasBody.CustomHash != nil {
 			newAlias = *aliasBody.CustomHash
 		}
+		if state.WorkspacesEnabled() && newAlias != beforeShare.Alias {
+			return http.StatusForbidden, fmt.Errorf("workspace share URLs are managed by the server")
+		}
 		if newAlias != beforeShare.Alias && newAlias != "" {
 			if !d.User.AllowCustomShareURL {
 				return http.StatusForbidden, fmt.Errorf("custom share URLs are not enabled for your account")
@@ -433,7 +436,7 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		return http.StatusInternalServerError, err
 	}
 	if req.CustomHash != "" {
-		if !d.User.AllowCustomShareURL {
+		if state.WorkspacesEnabled() || !d.User.AllowCustomShareURL {
 			return http.StatusForbidden, fmt.Errorf("custom share URLs are not enabled for your account")
 		}
 		if err = validateCustomShareHash(req.CustomHash); err != nil {
@@ -558,7 +561,8 @@ func parseShareDownloadTokenParams(r *http.Request) (time.Duration, int, error) 
 }
 
 // mintShareDownloadTokenResponse builds the JSON payload for GET /api/share/direct.
-func mintShareDownloadTokenResponse(r *http.Request, hash string, ttl time.Duration, maxUses int) (DirectDownloadResponse, error) {
+func mintShareDownloadTokenResponse(r *http.Request, link *share.Share, ttl time.Duration, maxUses int) (DirectDownloadResponse, error) {
+	hash := link.Hash
 	token, expiresAt, err := mintShareDownloadAccessToken(hash, ttl, maxUses)
 	if err != nil {
 		return DirectDownloadResponse{}, err
@@ -568,7 +572,7 @@ func mintShareDownloadTokenResponse(r *http.Request, hash string, ttl time.Durat
 		Hash:      hash,
 		Token:     token,
 		ExpiresAt: expiresAt,
-		URL:       directDownloadURL(host, scheme, hash, token),
+		URL:       link.TokenDownloadURL(host, scheme, token),
 	}, nil
 }
 
@@ -617,12 +621,9 @@ func shareDirectDownloadHandler(w http.ResponseWriter, r *http.Request, d *Conte
 	}
 
 	// Mint with the internal hash: the download route validates tokens against it, not the alias.
-	response, err := mintShareDownloadTokenResponse(r, link.Hash, ttl, maxUses)
+	response, err := mintShareDownloadTokenResponse(r, &link, ttl, maxUses)
 	if err != nil {
 		return http.StatusInternalServerError, err
-	}
-	if !link.PublicLink {
-		response.URL = strings.Replace(response.URL, "/public/api/", "/internal/api/", 1)
 	}
 	return RenderJSON(w, r, response)
 }
@@ -639,7 +640,7 @@ func shareDirectDownloadHandler(w http.ResponseWriter, r *http.Request, d *Conte
 // @Failure 400 {object} map[string]string "Invalid request"
 // @Failure 403 {object} map[string]string "Permission denied"
 // @Failure 404 {object} map[string]string "Asset not found"
-// @Router /public/api/share/image [get]
+// @Router /internal/api/share/image [get]
 func getShareImage(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	isBanner := r.URL.Query().Get("banner") == "true"
 	isFavicon := r.URL.Query().Get("favicon") == "true"
@@ -704,7 +705,7 @@ func getShareImage(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 // @Param hash query string true "Hash of the share link"
 // @Success 200 {object} share.Share "Share information"
 // @Failure 404 {object} map[string]string "Share hash not found"
-// @Router /public/api/share/info [get]
+// @Router /internal/api/share/info [get]
 func shareInfoHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	hash := r.URL.Query().Get("hash")
 	shareInfo, err := state.GetShare(hash)
@@ -810,7 +811,7 @@ func normalizeShareRelativeDir(shareRelDir string) (string, error) {
 // @Failure 403 {object} map[string]string "Forbidden"
 // @Failure 404 {object} map[string]string "Not Found"
 // @Failure 500 {object} map[string]string "Internal Server Error"
-// @Router /public/api/share/pinned-items [patch]
+// @Router /internal/api/share/pinned-items [patch]
 func sharePatchPinnedItemsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	hash := r.URL.Query().Get("hash")
 	if hash == "" {

@@ -2,7 +2,7 @@ import { notify } from "@/notify/index.ts"
 import { getApiPath, getPublicApiPath } from '@/utils/url.js'
 import { fetchURL } from "./utils.ts"
 
-// GET /api/office/config or /public/api/office/config
+// GET /api/office/config or /internal/api/office/config
 export async function getConfig(req) {
   try {
     const params = {
@@ -34,7 +34,7 @@ export async function getConfig(req) {
   }
 }
 
-// POST /api/office/callback or /public/api/office/callback
+// POST /api/office/callback or /internal/api/office/callback
 export async function callback(params, hash) {
   try {
     let apiPath

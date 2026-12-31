@@ -270,7 +270,7 @@ func metadataHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, e
 // @Param path query string false "Path within the share"
 // @Param albumArt query bool false "When true, include embedded album art bytes in audio metadata (heavier)"
 // @Success 200 {object} iteminfo.ExtendedFileInfo
-// @Router /public/api/media/metadata [get]
+// @Router /internal/api/media/metadata [get]
 func publicMetadataHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if d.Share.ShareType == "upload" {
 		return http.StatusNotImplemented, fmt.Errorf("browsing is disabled for upload shares")
@@ -372,7 +372,7 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 // @Success 200 {object} map[string]interface{} "Raw lyrics text and format"
 // @Failure 403 {object} map[string]string "Forbidden"
 // @Failure 404 {object} map[string]string "Not found"
-// @Router /public/api/media/lyrics [get]
+// @Router /internal/api/media/lyrics [get]
 func publicLyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if status, err := publicShareMediaContentPolicy(d); err != nil {
 		return status, err
@@ -389,7 +389,7 @@ func publicLyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 // @Param name query string true "Subtitle track name"
 // @Param embedded query bool false "Whether this is an embedded stream"
 // @Success 200 {string} string "Raw subtitle content"
-// @Router /public/api/media/subtitles [get]
+// @Router /internal/api/media/subtitles [get]
 func publicSubtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if status, err := publicShareMediaContentPolicy(d); err != nil {
 		return status, err

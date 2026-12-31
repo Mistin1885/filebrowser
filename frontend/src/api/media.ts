@@ -28,7 +28,7 @@ function mediaScope(source?: string): MetadataScope {
   return hash ? { isShare: true, hash } : { source };
 }
 
-// GET /api/media/{endpoint} or /public/api/media/{endpoint}
+// GET /api/media/{endpoint} or /internal/api/media/{endpoint}
 function fetchMedia(endpoint: string, scope: MetadataScope, params: Record<string, string>): Promise<Response> {
   if (scope.isShare) {
     const password = localStorage.getItem(`sharepass:${scope.hash}`) || "";
@@ -103,7 +103,7 @@ export function getDirectoryMetadataMap(path: string, { source }: { source?: str
   );
 }
 
-// GET /api/media/stream or /public/api/media/stream — audio/video bytes via viewToken (range-based, not download-metered).
+// GET /api/media/stream or /internal/api/media/stream — audio/video bytes via viewToken (range-based, not download-metered).
 export function getStreamURL(source: string, path: string, viewToken: string): string {
   const scope = mediaScope(source);
   if (!scope.isShare && !source) {

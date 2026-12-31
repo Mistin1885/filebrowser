@@ -1159,7 +1159,7 @@ export function getRawViewURL(source, path, viewToken) {
   }
 }
 
-// GET /public/api/resources/view
+// GET /internal/api/resources/view
 export function getRawViewURLPublic(share, files, viewToken) {
   if (!viewToken) {
     throw new Error('view token required')

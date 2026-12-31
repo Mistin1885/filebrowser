@@ -128,7 +128,7 @@ export async function getShareInfoPublic(hash, signal = undefined) {
   }
 }
 
-// PATCH /public/api/share/pinned-items (add by default; ?action=remove to unpin)
+// PATCH /internal/api/share/pinned-items (add by default; ?action=remove to unpin)
 export async function patchPinnedItem({ hash, path, name, action = 'add' }) {
   const params = { hash, action }
   const apiPath = getPublicApiPath('share/pinned-items', params)

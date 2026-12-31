@@ -9,65 +9,63 @@
     </div>
     <template v-else>
       <div class="settings-items">
-        <div class="settings-select-input item">
-          <div class="no-padding">
-            <label for="accelDevice">{{ $t("media.accelDevice") }}</label>
-            <HelpTooltipIcon :text="accelDeviceTooltip" />
-          </div>
-          <ExpandDropdown
-            input-id="accelDevice"
-            :model-value="accelDeviceSelectValue"
-            :options="accelDeviceSelectOptions"
-            :aria-label="$t('media.accelDevice')"
-            :disabled="isLocked('hardwareAcceleration') || isLocked('accelDevice')"
-            @update:model-value="onAccelDeviceChange" />
-        </div>
-        <ToggleSwitch class="item" v-model="media.alwaysUseFfmpeg"
-          :disabled="isLocked('alwaysUseFfmpeg')"
-          :value-tooltip="fieldTooltip('alwaysUseFfmpeg')"
-          :name="$t('media.alwaysUseFfmpeg')"
-          :description="$t('media.alwaysUseFfmpegDescription')"
-          @update:model-value="save" />
-        <ToggleSwitch class="item" v-model="media.debug" :name="$t('media.debug')"
-          :disabled="isLocked('debug')"
-          :value-tooltip="fieldTooltip('debug')"
-          :description="$t('media.debugDescription')"
-          @update:model-value="save" />
         <SettingsButton class="item"
           :name="$t('media.imageVideoConversionFormats')"
           :description="$t('media.imageVideoConversionFormatsDescription')"
           @activate="openConversionFormats" />
       </div>
+      <SettingsItem :title="$t('settings.advancedMedia')" collapsable start-collapsed>
+        <div class="settings-items">
+          <div class="settings-select-input item">
+            <div class="no-padding">
+              <label for="accelDevice">{{ $t("media.accelDevice") }}</label>
+              <HelpTooltipIcon :text="accelDeviceTooltip" />
+            </div>
+            <ExpandDropdown
+              input-id="accelDevice"
+              :model-value="accelDeviceSelectValue"
+              :options="accelDeviceSelectOptions"
+              :aria-label="$t('media.accelDevice')"
+              :disabled="isLocked('hardwareAcceleration') || isLocked('accelDevice')"
+              @update:model-value="onAccelDeviceChange" />
+          </div>
+          <ToggleSwitch class="item" v-model="media.alwaysUseFfmpeg"
+            :disabled="isLocked('alwaysUseFfmpeg')"
+            :value-tooltip="fieldTooltip('alwaysUseFfmpeg')"
+            :name="$t('media.alwaysUseFfmpeg')"
+            :description="$t('media.alwaysUseFfmpegDescription')"
+            @update:model-value="save" />
+          <ToggleSwitch class="item" v-model="media.debug" :name="$t('media.debug')"
+            :disabled="isLocked('debug')"
+            :value-tooltip="fieldTooltip('debug')"
+            :description="$t('media.debugDescription')"
+            @update:model-value="save" />
+        </div>
 
-      <div class="settings-items">
-        <h3>{{ $t("media.transcode") }}</h3>
-        <ToggleSwitch class="item" v-model="media.transcode.enabled"
-          :disabled="isLocked('transcode.enabled')"
-          :value-tooltip="fieldTooltip('transcode.enabled')"
-          :name="$t('media.transcodeEnabled')"
-          :description="$t('media.transcodeEnabledDescription')"
-          @update:model-value="save" />
-        <SettingsButton class="item"
-          :name="$t('media.transcodeSettings')"
-          :description="$t('media.transcodeSettingsDescription')"
-          :disabled="!media.transcode.enabled"
-          @activate="openTranscodeSettings" />
-      </div>
+        <div class="settings-items">
+          <h3>{{ $t("media.transcode") }}</h3>
+          <ToggleSwitch class="item" v-model="media.transcode.enabled"
+            :disabled="isLocked('transcode.enabled')"
+            :value-tooltip="fieldTooltip('transcode.enabled')"
+            :name="$t('media.transcodeEnabled')"
+            :description="$t('media.transcodeEnabledDescription')"
+            @update:model-value="save" />
+          <SettingsButton class="item"
+            :name="$t('media.transcodeSettings')"
+            :description="$t('media.transcodeSettingsDescription')"
+            :disabled="!media.transcode.enabled"
+            @activate="openTranscodeSettings" />
+        </div>
 
-      <div v-if="isAdmin" class="settings-items">
-        <h3>{{ $t("media.shadowRegressions") }}</h3>
-        <SettingsButton class="item"
-          :name="$t('media.shadowRegressionsView')"
-          :description="$t('media.shadowRegressionsViewDescription')"
-          @activate="openShadowRegressions" />
-      </div>
+      </SettingsItem>
     </template>
   </div>
 </template>
 
 <script>
+import SettingsItem from "@/components/settings/SettingsItem.vue";
 import { notify } from "@/notify/index.ts";
-import { getters, mutations } from "@/store/index.ts";
+import { mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { getMediaSettings } from "@/api/settings.js";
 import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
@@ -86,6 +84,7 @@ import {
 export default {
   name: "mediaSettings",
   components: {
+    SettingsItem,
     ToggleSwitch,
     SettingsButton,
     ExpandDropdown,
@@ -113,9 +112,6 @@ export default {
       return this.isLocked("hardwareAcceleration") || this.isLocked("accelDevice")
         ? this.$t("settings.lockedFromConfig")
         : this.$t("media.accelDeviceDescription");
-    },
-    isAdmin() {
-      return getters.isAdmin();
     },
     accelDeviceSelectOptions() {
       const options = Array.isArray(this.accelDeviceOptions) ? this.accelDeviceOptions : [];
@@ -190,14 +186,6 @@ export default {
           title: this.$t("media.imageVideoConversionFormats"),
           lockedFromConfigPaths: this.lockedFromConfigPaths,
           lockMessage: this.lockMessage,
-        },
-      });
-    },
-    openShadowRegressions() {
-      mutations.showPrompt({
-        name: "shadow-regressions",
-        props: {
-          title: this.$t("media.shadowRegressionsView"),
         },
       });
     },

@@ -4,64 +4,69 @@
   </div>
   <div class="card-content">
     <div class="settings-items">
-      <div class="settings-number-input item">
-        <div class="no-padding">
-          <label for="maxConcurrentUpload">{{ $t("fileLoading.maxConcurrentUpload") }}</label>
-          <HelpTooltipIcon :text="$t('fileLoading.maxConcurrentUploadHelp')" />
-        </div>
-        <div>
-          <input v-model.number="localuser.fileLoading.maxConcurrentUpload" type="range" min="1" max="10"
-            :placeholder="$t('general.number')" />
-          <span class="range-value">{{ localuser.fileLoading.maxConcurrentUpload }}</span>
-        </div>
-      </div>
-      <div class="settings-number-input item">
-        <div class="no-padding">
-          <label for="uploadChunkSizeMb">{{ $t("fileLoading.uploadChunkSizeMb") }}</label>
-          <HelpTooltipIcon :text="$t('fileLoading.uploadChunkSizeMbHelp')" />
-        </div>
-        <div class="no-padding">
-          <input class="sizeInput input" v-model.number="localuser.fileLoading.uploadChunkSizeMb" type="number" min="0"
-            :placeholder="$t('general.number')" />
-        </div>
-      </div>
-      <div class="settings-number-input item">
-        <div class="no-padding">
-          <label for="downloadChunkSizeMb">{{ $t("fileLoading.downloadChunkSizeMb") }}</label>
-          <HelpTooltipIcon :text="$t('fileLoading.downloadChunkSizeMbHelp')" />
-        </div>
-        <div class="no-padding">
-          <input class="sizeInput input" v-model.number="localuser.fileLoading.downloadChunkSizeMb" type="number" min="0"
-            :placeholder="$t('general.number')" />
-        </div>
-      </div>
-      <div class="settings-number-input item">
-        <div class="no-padding">
-          <label for="uploadStallTimeoutSeconds">{{ $t("fileLoading.uploadStallTimeoutSeconds") }}</label>
-          <HelpTooltipIcon :text="$t('fileLoading.uploadStallTimeoutSecondsHelp')" />
-        </div>
-        <div class="no-padding">
-          <input class="sizeInput input" v-model.number="localuser.fileLoading.uploadStallTimeoutSeconds" type="number" min="1"
-            :placeholder="$t('general.number')" />
-        </div>
-      </div>
-      <ToggleSwitch class="item" v-model="localuser.fileLoading.clearAll" @change="updateSettings"
+      <ToggleSwitch class="item" v-model="localuser.fileLoading.clearAll" @update:model-value="updateSettings()"
         :name="$t('fileLoading.clearAll')"
         :description="$t('fileLoading.clearAllDescription')" />
     </div>
-    <div class="card-actions">
-      <button
-        type="button"
-        class="button button--flat"
-        @click="updateSettings"
-      >
-        {{ $t("general.save") }}
-      </button>
-    </div>
+    <SettingsItem :title="$t('settings.advancedTransfer')" collapsable start-collapsed>
+      <div class="settings-items">
+        <div class="settings-number-input item">
+          <div class="no-padding">
+            <label for="maxConcurrentUpload">{{ $t("fileLoading.maxConcurrentUpload") }}</label>
+            <HelpTooltipIcon :text="$t('fileLoading.maxConcurrentUploadHelp')" />
+          </div>
+          <div>
+            <input v-model.number="localuser.fileLoading.maxConcurrentUpload" type="range" min="1" max="10"
+              :placeholder="$t('general.number')" />
+            <span class="range-value">{{ localuser.fileLoading.maxConcurrentUpload }}</span>
+          </div>
+        </div>
+        <div class="settings-number-input item">
+          <div class="no-padding">
+            <label for="uploadChunkSizeMb">{{ $t("fileLoading.uploadChunkSizeMb") }}</label>
+            <HelpTooltipIcon :text="$t('fileLoading.uploadChunkSizeMbHelp')" />
+          </div>
+          <div class="no-padding">
+            <input class="sizeInput input" v-model.number="localuser.fileLoading.uploadChunkSizeMb" type="number" min="0"
+              :placeholder="$t('general.number')" />
+          </div>
+        </div>
+        <div class="settings-number-input item">
+          <div class="no-padding">
+            <label for="downloadChunkSizeMb">{{ $t("fileLoading.downloadChunkSizeMb") }}</label>
+            <HelpTooltipIcon :text="$t('fileLoading.downloadChunkSizeMbHelp')" />
+          </div>
+          <div class="no-padding">
+            <input class="sizeInput input" v-model.number="localuser.fileLoading.downloadChunkSizeMb" type="number" min="0"
+              :placeholder="$t('general.number')" />
+          </div>
+        </div>
+        <div class="settings-number-input item">
+          <div class="no-padding">
+            <label for="uploadStallTimeoutSeconds">{{ $t("fileLoading.uploadStallTimeoutSeconds") }}</label>
+            <HelpTooltipIcon :text="$t('fileLoading.uploadStallTimeoutSecondsHelp')" />
+          </div>
+          <div class="no-padding">
+            <input class="sizeInput input" v-model.number="localuser.fileLoading.uploadStallTimeoutSeconds" type="number" min="1"
+              :placeholder="$t('general.number')" />
+          </div>
+        </div>
+      </div>
+      <div class="card-actions">
+        <button
+          type="button"
+          class="button button--flat"
+          @click="updateSettings"
+        >
+          {{ $t("general.save") }}
+        </button>
+      </div>
+    </SettingsItem>
   </div>
 </template>
 
 <script>
+import SettingsItem from "@/components/settings/SettingsItem.vue";
 import { notify } from "@/notify/index.ts";
 import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
 import { state, mutations } from "@/store/index.ts";
@@ -70,6 +75,7 @@ import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
 export default {
   name: "fileLoading",
   components: {
+    SettingsItem,
     HelpTooltipIcon,
     ToggleSwitch,
   },

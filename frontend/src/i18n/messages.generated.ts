@@ -615,6 +615,9 @@ export interface MessageParams {
   "profileSettings.created": never;
   "profileSettings.lastUsed": never;
   "profileSettings.passkeyDefaultName": never;
+  "settings.advancedTransfer": never;
+  "settings.advancedMedia": never;
+  "settings.advancedSystem": never;
   "settings.systemAdmin": never;
   "settings.configViewer": never;
   "settings.configViewerShowFull": never;

@@ -138,7 +138,7 @@ func previewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, er
 // @Failure 404 {object} map[string]string "File not found or preview not available"
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Failure 501 {object} map[string]string "Previews disabled globally, for this share, or for upload shares"
-// @Router /public/api/resources/preview [get]
+// @Router /internal/api/resources/preview [get]
 func publicPreviewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	previewSize := r.URL.Query().Get("size")
 	if (settings.Config.Server.DisablePreviews || d.Share.DisableThumbnails) &&

@@ -216,7 +216,7 @@ func resourceGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 // @Failure 404 {object} map[string]string "Share not found or file not found"
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Failure 501 {object} map[string]string "Browsing disabled for upload shares"
-// @Router /public/api/resources [get]
+// @Router /internal/api/resources [get]
 func publicGetResourceHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if d.Share.ShareType == "upload" {
 		return http.StatusNotImplemented, fmt.Errorf("browsing is disabled for upload shares")
@@ -641,7 +641,7 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 // @Failure 400 {object} map[string]string "Bad request - invalid JSON or empty items array"
 // @Failure 403 {object} map[string]string "Forbidden - delete not allowed for this share"
 // @Failure 500 {object} map[string]string "Internal server error - all deletions failed"
-// @Router /public/api/resources/bulk [delete]
+// @Router /internal/api/resources/bulk [delete]
 func publicBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if !d.Share.AllowDelete {
 		return http.StatusForbidden, fmt.Errorf("delete is not allowed for this share")
@@ -713,7 +713,7 @@ func resourcePauseHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 // @Success 200 "Pause registered"
 // @Failure 403 {object} map[string]string "Forbidden"
 // @Failure 404 {object} map[string]string "Source not found"
-// @Router /public/api/resources/pause [post]
+// @Router /internal/api/resources/pause [post]
 func PublicPauseHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if d.Share.ShareType != "upload" && !d.Share.AllowCreate {
 		return http.StatusForbidden, fmt.Errorf("pausing uploads is not allowed for this share")
@@ -1205,7 +1205,7 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 // @Failure 409 {object} map[string]string "File or directory already exists (conflict)"
 // @Failure 500 {object} map[string]string "Internal server error during upload"
 // @Failure 501 {object} map[string]string "Uploading disabled for non-upload shares"
-// @Router /public/api/resources [post]
+// @Router /internal/api/resources [post]
 func publicUploadHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if d.Share.ShareType != "upload" && !d.Share.AllowCreate {
 		return http.StatusForbidden, fmt.Errorf("uploading is disabled for this share")
@@ -1310,7 +1310,7 @@ func resourcePutHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 // @Failure 403 {object} map[string]string "Share unavailable or update not allowed"
 // @Failure 404 {object} map[string]string "Share not found or file not found"
 // @Failure 500 {object} map[string]string "Internal server error"
-// @Router /public/api/resources [put]
+// @Router /internal/api/resources [put]
 func publicPutHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if !d.Share.AllowModify {
 		return http.StatusForbidden, fmt.Errorf("edit permission not allowed for this share")
@@ -1747,7 +1747,7 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 // @Failure 403 {object} map[string]string "Forbidden - modify not allowed for this share"
 // @Failure 404 {object} map[string]string "Share or resource not found"
 // @Failure 500 {object} MoveCopyResponse "Internal server error"
-// @Router /public/api/resources [patch]
+// @Router /internal/api/resources [patch]
 func publicPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if !d.Share.AllowModify {
 		return http.StatusForbidden, fmt.Errorf("edit permission not allowed for this share")
@@ -1955,7 +1955,7 @@ func itemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, e
 // @Failure 403 {object} map[string]string "Forbidden (access denied)"
 // @Failure 404 {object} map[string]string "Share not found or source not found"
 // @Failure 500 {object} map[string]string "Internal server error"
-// @Router /public/api/resources/items [get]
+// @Router /internal/api/resources/items [get]
 func publicItemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	sourceInfo, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]
 	if !ok {

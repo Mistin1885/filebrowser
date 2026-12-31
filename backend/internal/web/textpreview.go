@@ -76,7 +76,7 @@ func textPreviewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Failure 403 {object} map[string]string "Share unavailable, access denied, or the file viewer is disabled for this share"
 // @Failure 501 {object} map[string]string "Previews disabled globally, for this share, or for upload shares"
-// @Router /public/api/resources/preview/text [get]
+// @Router /internal/api/resources/preview/text [get]
 func publicTextPreviewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if settings.Config.Server.DisablePreviews || d.Share.DisableThumbnails {
 		return http.StatusNotImplemented, fmt.Errorf("preview is disabled")

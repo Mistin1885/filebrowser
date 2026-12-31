@@ -642,6 +642,9 @@
     "passkeyDefaultName": "通行密鑰"
   },
   "settings": {
+    "advancedTransfer": "進階傳輸設定",
+    "advancedMedia": "進階媒體設定與轉碼",
+    "advancedSystem": "進階系統設定與診斷",
     "systemAdmin": "系統與管理",
     "configViewer": "組態檢視器",
     "configViewerShowFull": "顯示完整設定",

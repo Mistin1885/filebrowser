@@ -69,7 +69,7 @@ func viewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error
 
 // publicViewHandler serves inline file content from a public share with a valid viewToken.
 // @Summary View a single non-media file from a public share inline
-// @Description Returns raw file bytes for inline UI viewing on a share link. Requires viewToken from GET /public/api/resources. Does not count toward download limits.
+// @Description Returns raw file bytes for inline UI viewing on a share link. Requires viewToken from GET /internal/api/resources. Does not count toward download limits.
 // @Tags Resources
 // @Accept json
 // @Produce octet-stream
@@ -80,7 +80,7 @@ func viewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error
 // @Failure 403 {object} map[string]string "Missing or invalid view token"
 // @Failure 404 {object} map[string]string "Share or file not found"
 // @Failure 500 {object} map[string]string "Internal server error"
-// @Router /public/api/resources/view [get]
+// @Router /internal/api/resources/view [get]
 func PublicViewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	hydratePublicShareContext(d, r)
 	if d.Share.ShareType == "upload" {

@@ -188,7 +188,7 @@ type viewTokenResponse struct {
 // @Success 200 {object} viewTokenResponse
 // @Failure 403 {object} map[string]string "Missing permission or API token used"
 // @Router /api/resources/view-token [post]
-// @Router /public/api/resources/view-token [post]
+// @Router /internal/api/resources/view-token [post]
 func viewTokenHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if state.WorkspacesEnabled() && d.Share.Hash == "" {
 		u, err := scopedWorkspaceUser(d.User, workspaceID(r))
@@ -631,7 +631,7 @@ func streamHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 
 // publicStreamHandler serves inline audio/video content from a public share with a valid viewToken.
 // @Summary Stream a single media file from a public share for inline viewing
-// @Description Returns raw file bytes for inline UI viewing in capped byte ranges on a share link. Requires viewToken from GET /public/api/resources. Media files must use Range requests. Does not count toward download limits.
+// @Description Returns raw file bytes for inline UI viewing in capped byte ranges on a share link. Requires viewToken from GET /internal/api/resources. Media files must use Range requests. Does not count toward download limits.
 // @Tags Resources
 // @Accept json
 // @Produce octet-stream
@@ -642,7 +642,7 @@ func streamHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 // @Failure 403 {object} map[string]string "Missing or invalid view token"
 // @Failure 404 {object} map[string]string "Share or file not found"
 // @Failure 500 {object} map[string]string "Internal server error"
-// @Router /public/api/media/stream [get]
+// @Router /internal/api/media/stream [get]
 func publicStreamHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	hydratePublicShareContext(d, r)
 	if d.Share.ShareType == "upload" {
